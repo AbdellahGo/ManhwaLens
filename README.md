@@ -6,7 +6,8 @@ Manhwa Lens is a native Android app for learning French while reading comics. It
 
 1. In Manhwa Lens, tap **Allow floating button**, enable it in Android Settings, and return to tap **Enable scanner**.
 2. Open a reading app and tap **Scan**. The first scan in a session opens Android’s screen-share dialog. Share the reading app or the screen when Android offers the choice.
-3. Use **Copy** on a card, **Select region** to rescan part of the current image, or **Close** to return to the floating button. Drag the button to move it. **Stop scanner** ends the session and removes the overlay.
+3. **Dialogue only** opens by default. **All text** restores hidden cards in reading order. Use **Copy** on a card or **Close** to return to the floating button. Drag the button to move it. **Stop scanner** ends the session and removes the overlay.
+4. **Select region** offers **Scan region** for a one-off crop and **Use reading area** to filter subsequent scans in the current projection. **Clear area** resets it, and display changes discard it. For a small scanned crop, **Compare enhanced OCR** shows the original and the optional contrast-enhanced attempt separately.
 
 For content Android cannot capture, use an accessible image with **Choose image** or share a single image to **Manhwa Lens**. Imported images show the original OCR text, dialogue groups, blocks, lines, coordinate boxes, and recognition time.
 

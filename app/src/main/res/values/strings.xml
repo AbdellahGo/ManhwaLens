@@ -36,9 +36,20 @@
     <string name="close_panel">Close</string>
     <string name="rescan">Rescan</string>
     <string name="select_region">Select region</string>
-    <string name="region_hint">Drag over one bubble in the preview, then scan the selected region.</string>
+    <string name="region_hint">Drag over a bubble to scan it, or save a reading area for this session.</string>
     <string name="scan_region">Scan region</string>
     <string name="back_to_results">Results</string>
     <string name="source_dimensions">Original image %1$d × %2$d px</string>
     <string name="dialogue_groups">Dialogue</string>
+    <string name="all_text">All text</string>
+    <string name="dialogue_only">Dialogue only</string>
+    <string name="secondary_text">Likely UI or watermark</string>
+    <string name="uncertain_text">Uncertain text</string>
+    <string name="no_suggested_dialogue">No likely dialogue here. Open All text to review the recognized text.</string>
+    <string name="use_reading_area">Use reading area</string>
+    <string name="clear_reading_area">Clear area</string>
+    <string name="compare_ocr">Compare enhanced OCR</string>
+    <string name="original_ocr">Original OCR</string>
+    <string name="enhanced_ocr">Enhanced OCR · 2× contrast crop</string>
+    <string name="result_visibility">%1$d shown · %2$d hidden</string>
 </resources>

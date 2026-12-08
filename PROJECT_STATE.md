@@ -1,4 +1,33 @@
-# Manhwa Lens · M1
+# Manhwa Lens · M1.1
+
+## Smart dialogue detection
+
+- The overlay opens in **Dialogue only**. **All text** restores the original cards and identifies secondary and uncertain results. Both modes show visible and hidden counts. French card text is left-to-right even when the Android system locale is Arabic. Original ML Kit text and card order are retained.
+- Whole-display scans still use Android insets to exclude status/navigation areas when the capture matches the display. MediaProjection exposes captured bounds and size changes. Browser page bounds inside the capture are inferred using OCR address anchors, nearby labels, relative glyph size, sampled background, and color transitions. **Use reading area** saves a selection for the projection session without another gesture per scan. Display geometry changes invalidate it. Groups crossing the selected boundary remain eligible, and All text includes groups outside it. [MediaProjection callbacks](https://developer.android.com/reference/android/media/projection/MediaProjection.Callback)
+- MediaProjection, image import/sharing, manual crop, and Stop remain available. Native WEBTOON's previously verified `FLAG_SECURE` remains an Android capture restriction. Use an accessible browser page or an image you can import or share. [Android secure windows](https://developer.android.com/security/fraud-prevention/activities#flag_secure)
+- **Compare enhanced OCR** is available after a manual crop of at most 500,000 pixels. It runs grayscale contrast stretch and 2× enlargement on demand. The original and alternative raw results remain separate. Ordinary scans run native-resolution OCR once.
+
+## M1.1 labeled measurements
+
+- Xiaomi Android 11, one generated 900 × 990 browser/comic image with six labeled dialogue items and eight nuisance items. M1-style grouping on the same OCR output produced 5 true positives, 8 false positives, and 1 false negative, or 38.5% precision and 83.3% recall. Dialogue only produced 5 true positives, 0 false positives, and 1 false negative, or 100% precision and 83.3% recall on this image. Both had zero measured merges/splits. ML Kit missed the punctuation-only item in that raster; the classifier retains punctuation-only groups when OCR supplies them. The labeled fixture and unit tests cover short French text including “YA,” in-dialogue numbers, dark/colored/borderless text, adjacent and clipped dialogue, URLs, navigation, watermark, and orphan characters.
+- The reported French line had 3 character edits in 47 characters and 4 whitespace-token edits in 10 tokens. These include the missing I, missing apostrophe, and missing space before the exclamation mark. The original source crop was unavailable for a matched rescan.
+- Six generated 405 × 102 quote crops varied font, size and color. The Xiaomi benchmark observed character/word edits out of 282 characters and 60 whitespace tokens: native 28/24, 2× 30/24, grayscale contrast 28/23, grayscale contrast plus 2× 21/19, and adaptive thresholding 79/34. The selected alternative improved these synthetic totals and remains opt-in because it can regress individual crops. The first run's aggregate ML Kit time was 577 ms native and 509 ms for contrast plus 2× across six calls; call order and warm-up were uncontrolled. These timings do not establish a speed gain.
+- A different original synthetic quote on the Android 16 emulator recorded 30/23 native and 51/31 with contrast plus 2× across 264 characters and 60 whitespace tokens. This reinforces keeping the native result and making comparison explicit. The supplied quote can be passed at instrumentation time; the tracked fixtures contain original synthetic text.
+- The geometry pipeline separated the labeled items it recognized in the mixed fixture. Earlier M1 characterization includes a merge of aligned lines on plain paper. The mixed fixture gives insufficient evidence to replace grouping with a bubble model. Manual crop remains the fallback.
+
+## M1.1 device checks
+
+- On the Xiaomi, the first M1.1 browser pass in Chrome showed 13 cards, hid zero, and took 1,250 ms (661 ms of OCR). The address card included leading OCR symbols and a battery percentage. Address detection now tolerates those prefixes and OCR spacing around domain separators, with a specific regression test.
+- On the Chrome retest, the first scan hid two of 14 cards. Across six scans of the public episode, total scan time ranged from 848 to 1,381 ms. One later frame rendered the battery percentage as a short mixed digit/letter token; that variant is now covered by the final classifier regression. On Brave, the scan showed five of six cards in 756 ms (277 ms of OCR). The user stopped the scanner and ADB confirmed that screen sharing ended. These public pages had no labeled ground truth. The user-reported M1 readings were approximately 826 and 1,093 ms; different frames and warm-up conditions prevent a controlled performance comparison. [Public episode](https://www.webtoons.com/fr/tiptoon/5-ans-de-webtoon/5-ans-de-webtoon-en-fran%C3%A7ais-/viewer?episode_no=1&title_no=7241)
+- Android 16 emulator validated switching from six visible cards and three hidden cards to all nine, including the watermark and embedded navigation row. The short `YA`, in-dialogue `98 ans.`, and punctuation-only card remained visible. A saved area narrowed the same frame to one card and held on rescan. A one-off crop displayed both original and enhanced OCR separately.
+- Verified asynchronous Stop cleanup on Android 16: the overlay, foreground service, projection, and virtual display were absent after Stop. The x86_64 smoke image sometimes returns `Bonjourà`; this spacing error is recorded separately from the line/bounds assertions. Use a saved reading area for pages where unrecognized titles or labels still reach Dialogue only.
+
+## M1.1 delivery
+
+- `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest`, and `lintDebug` passed. All 15 unit tests passed, with 0 lint errors and 17 warnings. Five instrumentation tests passed on the Xiaomi during characterization and on Android 16 with the final APKs.
+- Signed APKs are [universal](app/build/outputs/apk/debug/app-debug.apk) and [ARM64](app/build/outputs/apk/arm64/app-debug-arm64.apk). ABI lists and signatures were checked. The final universal app APK is installed on the Xiaomi. Its separate test APK update was declined by Android, so the final instrumented rerun used the emulator. No setup is required beyond granting Android's normal overlay and capture permissions.
+
+## M1 baseline
 
 ## What changed
 

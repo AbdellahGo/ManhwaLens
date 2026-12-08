@@ -25,7 +25,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.abdellahgo.manhwalens.R
-import com.abdellahgo.manhwalens.ocr.Dialogue
+import com.abdellahgo.manhwalens.ocr.ClassifiedDialogue
+import com.abdellahgo.manhwalens.ocr.PixelBounds
+import com.abdellahgo.manhwalens.ocr.TextKind
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -82,17 +84,37 @@ internal class ScannerWindows(
         showPanel(panel, WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
-    fun showResults(groups: List<Dialogue>, ocrMillis: Long, scanMillis: Long, selectRegion: () -> Unit) {
+    fun showResults(
+        groups: List<ClassifiedDialogue>, ocrMillis: Long, scanMillis: Long,
+        showAll: Boolean, toggleMode: () -> Unit, selectRegion: () -> Unit, clearArea: (() -> Unit)?,
+        compareOcr: (() -> Unit)?,
+    ) {
         val panel = panel()
         panel.addView(label(windowContext.getString(R.string.scan_timing, ocrMillis, scanMillis), 12f))
+        val visible = if (showAll) groups else groups.filter { it.kind == TextKind.DIALOGUE }
+        panel.addView(LinearLayout(windowContext).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(action(if (showAll) R.string.dialogue_only else R.string.all_text, toggleMode))
+            val summary = windowContext.getString(R.string.result_visibility, visible.size, groups.size - visible.size)
+            addView(label(summary, 12f), LinearLayout.LayoutParams(0, -2, 1f))
+        })
         val cards = LinearLayout(windowContext).apply { orientation = LinearLayout.VERTICAL }
-        for (group in groups) {
+        for ((group, kind) in visible) {
             val card = LinearLayout(windowContext).apply {
                 orientation = LinearLayout.VERTICAL
                 background = shape(0xFFFFFFFF.toInt(), 10)
                 setPadding(dp(12), dp(8), dp(12), dp(4))
             }
-            card.addView(label(group.text, 17f))
+            if (kind != TextKind.DIALOGUE) {
+                card.addView(label(windowContext.getString(
+                    if (kind == TextKind.SECONDARY) R.string.secondary_text else R.string.uncertain_text
+                ), 12f))
+            }
+            card.addView(label(group.text, 17f).apply {
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+                textDirection = View.TEXT_DIRECTION_LTR
+                gravity = Gravity.START
+            })
             card.addView(Button(windowContext).apply {
                 setText(R.string.copy_dialogue)
                 setAllCaps(false)
@@ -107,21 +129,48 @@ internal class ScannerWindows(
             cards.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
         if (groups.isEmpty()) cards.addView(label(windowContext.getString(R.string.capture_no_dialogue), 16f))
+        else if (visible.isEmpty()) cards.addView(label(windowContext.getString(R.string.no_suggested_dialogue), 16f))
         val scroll = ScrollView(windowContext).apply { addView(cards) }
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        panel.addView(actionRow(action(R.string.select_region, selectRegion)))
+        val region = action(R.string.select_region, selectRegion)
+        panel.addView(if (clearArea != null) actionRow(region, action(R.string.clear_reading_area, clearArea))
+            else actionRow(region))
+        if (compareOcr != null) panel.addView(actionRow(action(R.string.compare_ocr, compareOcr)))
         panel.addView(actionRow(action(R.string.close_panel, dismiss), action(R.string.rescan, scan)))
         showPanel(panel, panelHeight())
     }
 
-    fun showRegion(image: Bitmap, back: () -> Unit, selected: (Bitmap) -> Unit) {
+    fun showComparison(original: String, enhanced: String?, back: () -> Unit) {
+        val panel = panel()
+        val results = LinearLayout(windowContext).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label(windowContext.getString(R.string.original_ocr), 13f))
+            addView(label(original.ifBlank { windowContext.getString(R.string.no_text) }, 17f).apply {
+                textDirection = View.TEXT_DIRECTION_LTR
+                setTextIsSelectable(true)
+            })
+            addView(label(windowContext.getString(R.string.enhanced_ocr), 13f).apply { setPadding(0, dp(12), 0, 0) })
+            val text = enhanced?.ifBlank { windowContext.getString(R.string.no_text) }
+                ?: windowContext.getString(R.string.recognition_failed)
+            addView(label(text, 17f).apply {
+                textDirection = View.TEXT_DIRECTION_LTR
+                setTextIsSelectable(true)
+            })
+        }
+        panel.addView(ScrollView(windowContext).apply { addView(results) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        panel.addView(actionRow(action(R.string.back_to_results, back)))
+        showPanel(panel, panelHeight())
+    }
+
+    fun showRegion(image: Bitmap, back: () -> Unit, scanRegion: (PixelBounds) -> Unit, saveArea: (PixelBounds) -> Unit) {
         val panel = panel()
         panel.addView(label(windowContext.getString(R.string.region_hint), 14f))
         val picker = RegionPicker(windowContext, image)
         panel.addView(picker, LinearLayout.LayoutParams(-1, 0, 1f))
-        val apply = action(R.string.scan_region) { picker.crop()?.let(selected) }.apply { isEnabled = false }
-        picker.selectionChanged = { apply.isEnabled = it }
-        panel.addView(actionRow(action(R.string.back_to_results, back), apply))
+        val apply = action(R.string.scan_region) { picker.bounds()?.let(scanRegion) }.apply { isEnabled = false }
+        val remember = action(R.string.use_reading_area) { picker.bounds()?.let(saveArea) }.apply { isEnabled = false }
+        picker.selectionChanged = { apply.isEnabled = it; remember.isEnabled = it }
+        panel.addView(actionRow(action(R.string.back_to_results, back), apply, remember))
         showPanel(panel, panelHeight())
     }
 
@@ -159,6 +208,9 @@ internal class ScannerWindows(
             frame
         }
     }
+
+    @Suppress("DEPRECATION")
+    fun displayRotation(): Int = windowManager.defaultDisplay.rotation
 
     private fun show(view: View, params: WindowManager.LayoutParams) {
         hide()
@@ -347,7 +399,7 @@ private class RegionPicker(context: Context, private val bitmap: Bitmap) : View(
         return true
     }
 
-    fun crop(): Bitmap? {
+    fun bounds(): PixelBounds? {
         if (selection.isEmpty || imageBounds.isEmpty) return null
         val sx = bitmap.width / imageBounds.width()
         val sy = bitmap.height / imageBounds.height()
@@ -355,6 +407,6 @@ private class RegionPicker(context: Context, private val bitmap: Bitmap) : View(
         val y = floor((selection.top - imageBounds.top) * sy).toInt().coerceIn(0, bitmap.height - 1)
         val right = ceil((selection.right - imageBounds.left) * sx).toInt().coerceIn(x + 1, bitmap.width)
         val bottom = ceil((selection.bottom - imageBounds.top) * sy).toInt().coerceIn(y + 1, bitmap.height)
-        return Bitmap.createBitmap(bitmap, x, y, right - x, bottom - y)
+        return PixelBounds(x, y, right, bottom)
     }
 }

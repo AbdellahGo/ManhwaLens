@@ -32,6 +32,15 @@ public final class ComicFixtureActivity extends Activity {
 
             @Override
             protected void onDraw(Canvas canvas) {
+                if (getIntent().getBooleanExtra("smart", false)) {
+                    canvas.drawColor(0xFF243344);
+                    float scale = Math.min(getWidth() / 900f, getHeight() / 990f);
+                    canvas.save();
+                    canvas.scale(scale, scale);
+                    drawSmart(canvas);
+                    canvas.restore();
+                    return;
+                }
                 canvas.drawColor(0xFF26313F);
                 float scale = Math.min(getWidth() / 900f, getHeight() / 650f);
                 canvas.save();
@@ -54,5 +63,39 @@ public final class ComicFixtureActivity extends Activity {
                 canvas.restore();
             }
         });
+    }
+
+    static void drawSmart(Canvas canvas) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        canvas.drawColor(0xFF243344);
+        p.setColor(0xFFF9F8FC);
+        canvas.drawRect(0, 0, 900, 128, p);
+        p.setColor(0xFFF2F1EE);
+        canvas.drawRect(0, 896, 900, 990, p);
+        drawText(canvas, p, "m.exemple.fr/lecture-", 72, 53, 32, Color.BLACK);
+        drawText(canvas, p, "Menu", 711, 55, 27, Color.BLACK);
+        drawText(canvas, p, "E Ep. 1", 80, 101, 28, Color.BLACK);
+        drawText(canvas, p, "98", 738, 103, 26, Color.BLACK);
+        drawText(canvas, p, "EXEMPLES.FR", 542, 556, 28, 0xFF9CA8B1);
+        drawText(canvas, p, "n", 841, 518, 16, 0xFFE1E2E9);
+        drawText(canvas, p, "m.exemples.fr/fr/a A", 102, 941, 30, Color.BLACK);
+        drawText(canvas, p, "42", 733, 942, 25, Color.BLACK);
+        p.setColor(0xFFF6DFAD);
+        canvas.drawRoundRect(52, 150, 410, 278, 26, 26, p);
+        p.setColor(0xFF101A22);
+        canvas.drawRoundRect(432, 166, 867, 291, 26, 26, p);
+        drawText(canvas, p, "Hé, toi !", 105, 235, 51, Color.BLACK);
+        drawText(canvas, p, "YA", 545, 246, 51, 0xFFF0E8F7);
+        drawText(canvas, p, "98 ans.", 231, 385, 43, 0xFFEBCCBD);
+        drawText(canvas, p, "… !", 614, 722, 50, Color.WHITE);
+        drawText(canvas, p, "CRAC !", 91, 685, 53, 0xFFFFCE98);
+        drawText(canvas, p, "Je te vois.", -13, 835, 54, Color.WHITE);
+    }
+
+    private static void drawText(Canvas canvas, Paint p, String text, int x, int y, int size, int color) {
+        p.setColor(color);
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setTextSize(size);
+        canvas.drawText(text, x, y, p);
     }
 }

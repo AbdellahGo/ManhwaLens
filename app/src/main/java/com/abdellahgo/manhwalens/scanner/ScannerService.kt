@@ -20,8 +20,14 @@ import android.util.Log
 import android.view.WindowManager
 import com.abdellahgo.manhwalens.MainActivity
 import com.abdellahgo.manhwalens.R
-import com.abdellahgo.manhwalens.ocr.Dialogue
+import com.abdellahgo.manhwalens.ocr.ClassifiedDialogue
 import com.abdellahgo.manhwalens.ocr.LatinTextRecognizer
+import com.abdellahgo.manhwalens.ocr.MAX_ENHANCEMENT_PIXELS
+import com.abdellahgo.manhwalens.ocr.OcrResult
+import com.abdellahgo.manhwalens.ocr.PixelBounds
+import com.abdellahgo.manhwalens.ocr.TextKind
+import com.abdellahgo.manhwalens.ocr.classifyDialogues
+import com.abdellahgo.manhwalens.ocr.enhanceOcrCrop
 import com.abdellahgo.manhwalens.ocr.groupDialogues
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +52,9 @@ class ScannerService : Service() {
     private var consentTimeout: Job? = null
     private var lastFrame: Bitmap? = null
     private var lastResult: ScanResult? = null
+    private var frameGeometry: FrameGeometry? = null
+    private var readingArea: PixelBounds? = null
+    private var showAll = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -151,8 +160,12 @@ class ScannerService : Service() {
                     draw { windows.showMessage(R.string.capture_unavailable) }
                 } else {
                     val readerFrame = windows.readerArea(frame)
+                    val geometry = FrameGeometry(frame.width, frame.height, readerFrame.width, readerFrame.height,
+                        windows.displayRotation())
+                    if (frameGeometry != geometry) readingArea = null
+                    frameGeometry = geometry
                     lastFrame = readerFrame
-                    analyze(readerFrame, startedAt, frame.width, frame.height)
+                    analyze(readerFrame, startedAt, frame.width, frame.height, fullFrame = true)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -172,12 +185,14 @@ class ScannerService : Service() {
         startedAt: Long,
         sourceWidth: Int = bitmap.width,
         sourceHeight: Int = bitmap.height,
+        fullFrame: Boolean = false,
     ) {
         draw { windows.showMessage(R.string.scanning_dialogue, busy = true) }
-        val (groups, ocrTime) = try {
+        val area = readingArea.takeIf { fullFrame }
+        val (recognition, groups) = try {
             withContext(Dispatchers.Default) {
                 val result = recognizer.recognize(bitmap, sourceWidth, sourceHeight)
-                groupDialogues(result) to result.durationMillis
+                result to classifyDialogues(groupDialogues(result), bitmap.width, bitmap.height, area, bitmap::getPixel)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -186,27 +201,77 @@ class ScannerService : Service() {
             return
         }
         val scanTime = SystemClock.elapsedRealtime() - startedAt
-        lastResult = ScanResult(groups, ocrTime, scanTime)
+        val comparisonCrop = bitmap.takeIf {
+            !fullFrame && bitmap.width.toLong() * bitmap.height <= MAX_ENHANCEMENT_PIXELS
+        }
+        lastResult = ScanResult(recognition, groups, scanTime, fullFrame, comparisonCrop)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            Log.i("ManhwaScan", "cards=${groups.size} OCR=${ocrTime}ms scan=${scanTime}ms source=${sourceWidth}x$sourceHeight")
+            val dialogueCount = groups.count { it.kind == TextKind.DIALOGUE }
+            Log.i("ManhwaScan", "cards=${groups.size} dialogue=$dialogueCount hidden=${groups.size - dialogueCount} " +
+                "OCR=${recognition.durationMillis}ms scan=${scanTime}ms source=${sourceWidth}x$sourceHeight")
         }
         renderResults()
     }
 
     private fun renderResults() {
         val result = lastResult ?: return
-        draw { windows.showResults(result.groups, result.ocrTime, result.scanTime, ::chooseRegion) }
+        draw {
+            windows.showResults(
+                result.groups, result.recognition.durationMillis, result.scanTime, showAll,
+                toggleMode = { showAll = !showAll; renderResults() },
+                selectRegion = ::chooseRegion,
+                clearArea = if (readingArea != null) ({ saveArea(null) }) else null,
+                compareOcr = result.comparisonCrop?.let { { compareOcr(result, it) } },
+            )
+        }
+    }
+
+    private fun compareOcr(result: ScanResult, crop: Bitmap) {
+        if (scan?.isActive == true) return
+        scan = scope.launch {
+            val enhanced = result.enhanced ?: run {
+                draw { windows.showMessage(R.string.scanning_dialogue, busy = true) }
+                try {
+                    withContext(Dispatchers.Default) {
+                        recognizer.recognize(enhanceOcrCrop(crop), crop.width, crop.height)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            lastResult = result.copy(enhanced = enhanced)
+            draw { windows.showComparison(result.recognition.text, enhanced?.text, ::renderResults) }
+        }
     }
 
     private fun chooseRegion() {
         val image = lastFrame ?: return
         draw {
-            windows.showRegion(image, ::renderResults) { crop ->
-                if (scan?.isActive != true) {
-                    scan = scope.launch { analyze(crop, SystemClock.elapsedRealtime()) }
-                }
-            }
+            windows.showRegion(
+                image, ::renderResults,
+                scanRegion = { bounds ->
+                    if (scan?.isActive != true) {
+                        val crop = Bitmap.createBitmap(image, bounds.left, bounds.top, bounds.width, bounds.height)
+                        scan = scope.launch { analyze(crop, SystemClock.elapsedRealtime()) }
+                    }
+                },
+                saveArea = ::saveArea,
+            )
         }
+    }
+
+    private fun saveArea(area: PixelBounds?) {
+        val image = lastFrame ?: return
+        val result = lastResult ?: return
+        readingArea = area
+        if (result.fullFrame) {
+            lastResult = result.copy(groups = classifyDialogues(
+                result.groups.map { it.dialogue }, image.width, image.height, area, image::getPixel,
+            ))
+        }
+        renderResults()
     }
 
     private fun dismiss() {
@@ -226,6 +291,8 @@ class ScannerService : Service() {
     private fun endProjection() {
         frames?.close()
         frames = null
+        frameGeometry = null
+        readingArea = null
         foreground(projecting = false)
     }
 
@@ -238,6 +305,14 @@ class ScannerService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         frames?.onConfigurationChanged()
+        if (frameGeometry?.rotation != windows.displayRotation()) {
+            readingArea = null
+            if (scan?.isActive != true && consentRequest == null) {
+                lastFrame = null
+                lastResult = null
+                draw { windows.showButton() }
+            }
+        }
         draw { windows.fitToScreen() }
     }
 
@@ -301,7 +376,22 @@ class ScannerService : Service() {
         }
     }
 
-    private data class ScanResult(val groups: List<Dialogue>, val ocrTime: Long, val scanTime: Long)
+    private data class ScanResult(
+        val recognition: OcrResult,
+        val groups: List<ClassifiedDialogue>,
+        val scanTime: Long,
+        val fullFrame: Boolean,
+        val comparisonCrop: Bitmap?,
+        val enhanced: OcrResult? = null,
+    )
+
+    private data class FrameGeometry(
+        val sourceWidth: Int,
+        val sourceHeight: Int,
+        val width: Int,
+        val height: Int,
+        val rotation: Int,
+    )
 
     companion object {
         private const val CHANNEL_ID = "floating_scanner"
