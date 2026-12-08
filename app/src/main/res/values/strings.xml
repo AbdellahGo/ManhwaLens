@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Manhwa Lens</string>
+    <string name="choose_image">Choose image</string>
+    <string name="import_hint">Choose an image or share one from another app to recognize French text on this device.</string>
+    <string name="processing">Recognizing text…</string>
+    <string name="processing_duration">Recognition took %1$d ms · %2$d × %3$d px</string>
+    <string name="preview_description">Imported image with recognized lines outlined</string>
+    <string name="recognized_text">Recognized text</string>
+    <string name="no_text">No text was recognized in this image.</string>
+    <string name="text_blocks">Text blocks</string>
+    <string name="text_block">Block %1$d</string>
+    <string name="text_line">Line %1$d</string>
+    <string name="bounds">Pixels [%1$d, %2$d] to [%3$d, %4$d]</string>
+    <string name="bounds_unavailable">Coordinates unavailable</string>
+    <string name="image_unavailable">This image could not be opened. Choose an accessible image and try again.</string>
+    <string name="recognition_failed">Text recognition failed. Try the image again or choose another one.</string>
+</resources>
