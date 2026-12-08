@@ -33,6 +33,7 @@ class LatinTextRecognizerTest {
         assertTrue(result.text, result.text.contains("Je lis une histoire"))
         assertTrue(lines.any { it.text.contains("Bonjour à tous") })
         assertTrue(lines.any { it.text.contains("Je lis une histoire") })
+        assertTrue(lines.flatMap { it.elements }.any { it.text == "Bonjour" && it.bounds != null })
         assertEquals(image.width, result.imageWidth)
         assertEquals(image.height, result.imageHeight)
         assertTrue(result.durationMillis >= 0)

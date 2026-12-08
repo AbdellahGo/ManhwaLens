@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -36,7 +38,13 @@ import com.abdellahgo.manhwalens.ocr.OcrBlock
 import com.abdellahgo.manhwalens.ocr.PixelBounds
 
 @Composable
-internal fun OcrScreen(state: OcrScreenState, chooseImage: () -> Unit) {
+internal fun OcrScreen(
+    state: OcrScreenState,
+    canShowOverlay: Boolean,
+    scannerEnabled: Boolean,
+    toggleScanner: () -> Unit,
+    chooseImage: () -> Unit,
+) {
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -48,12 +56,22 @@ internal fun OcrScreen(state: OcrScreenState, chooseImage: () -> Unit) {
                     modifier = Modifier.padding(top = 12.dp).semantics { heading() },
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Button(onClick = chooseImage, enabled = state != OcrScreenState.Processing) {
-                    Text(stringResource(R.string.choose_image))
+                val scannerLabel = when {
+                    scannerEnabled -> R.string.stop_scanner
+                    canShowOverlay -> R.string.enable_scanner
+                    else -> R.string.grant_overlay
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = toggleScanner) { Text(stringResource(scannerLabel)) }
+                    Button(onClick = chooseImage, enabled = state != OcrScreenState.Processing) {
+                        Text(stringResource(R.string.choose_image))
+                    }
                 }
 
                 when (state) {
-                    OcrScreenState.Ready -> Text(stringResource(R.string.import_hint))
+                    OcrScreenState.Ready -> Text(stringResource(
+                        if (scannerEnabled) R.string.scanner_enabled_hint else R.string.import_hint
+                    ))
                     OcrScreenState.Processing -> Text(stringResource(R.string.processing))
                     is OcrScreenState.Error -> Text(
                         stringResource(state.message),
@@ -84,6 +102,9 @@ private fun RecognitionResults(scan: OcrScreenState.Result) {
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (result.sourceWidth != result.imageWidth || result.sourceHeight != result.imageHeight) {
+                Text(stringResource(R.string.source_dimensions, result.sourceWidth, result.sourceHeight))
+            }
         }
         item { ImagePreview(scan) }
         item {
@@ -96,6 +117,20 @@ private fun RecognitionResults(scan: OcrScreenState.Result) {
                 Text(stringResource(R.string.no_text))
             } else {
                 SelectionContainer { Text(result.text) }
+            }
+        }
+        if (scan.dialogues.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.dialogue_groups),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            items(scan.dialogues) { dialogue ->
+                Card(Modifier.fillMaxWidth()) {
+                    SelectionContainer { Text(dialogue.text, Modifier.padding(12.dp)) }
+                }
             }
         }
         if (result.blocks.isNotEmpty()) {

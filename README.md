@@ -1,6 +1,14 @@
 # Manhwa Lens
 
-Manhwa Lens is a native Android app for learning French while reading comics. M0 recognizes text in an image using the bundled ML Kit Latin model. Results include selectable original text, OCR blocks and lines, pixel bounds, and recognition time.
+Manhwa Lens is a native Android app for learning French while reading comics. It runs the bundled ML Kit Latin OCR model on-device and groups recognized lines into dialogue cards.
+
+## Scan a page
+
+1. In Manhwa Lens, tap **Allow floating button**, enable it in Android Settings, and return to tap **Enable scanner**.
+2. Open a reading app and tap **Scan**. The first scan in a session opens Android’s screen-share dialog. Share the reading app or the screen when Android offers the choice.
+3. Use **Copy** on a card, **Select region** to rescan part of the current image, or **Close** to return to the floating button. Drag the button to move it. **Stop scanner** ends the session and removes the overlay.
+
+For content Android cannot capture, use an accessible image with **Choose image** or share a single image to **Manhwa Lens**. Imported images show the original OCR text, dialogue groups, blocks, lines, coordinate boxes, and recognition time.
 
 ## Run locally
 
@@ -15,6 +23,6 @@ On Windows, run:
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it with Android Studio or run `adb install -r app/build/outputs/apk/debug/app-debug.apk` with an authorized device attached. On macOS or Linux, use `sh ./gradlew`.
 
-In the app, tap **Choose image** or share a single image from another Android app to **Manhwa Lens**. OCR runs on-device. Images and recognized text are held in memory during the session. Large images are downscaled to a maximum of 3,200 pixels on the longest side. The displayed coordinates refer to the decoded, upright image.
+Scan images and results are held in memory while the panel is open. Standard imports retain the 3,200-pixel side limit. Long strips can use up to 9,600 pixels on the longer side within a roughly five-megapixel budget. Displayed coordinates refer to the decoded, upright image.
 
-See [PROJECT_STATE.md](PROJECT_STATE.md) for validation results and the screen-scanning plan.
+See [PROJECT_STATE.md](PROJECT_STATE.md) for device validation and accuracy measurements.

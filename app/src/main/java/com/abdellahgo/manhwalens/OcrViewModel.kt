@@ -10,19 +10,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.abdellahgo.manhwalens.ocr.Dialogue
 import com.abdellahgo.manhwalens.ocr.LatinTextRecognizer
 import com.abdellahgo.manhwalens.ocr.OcrResult
+import com.abdellahgo.manhwalens.ocr.groupDialogues
+import com.abdellahgo.manhwalens.ocr.importSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 internal sealed interface OcrScreenState {
     data object Ready : OcrScreenState
     data object Processing : OcrScreenState
-    data class Result(val image: Bitmap, val recognition: OcrResult) : OcrScreenState
+    data class Result(
+        val image: Bitmap,
+        val recognition: OcrResult,
+        val dialogues: List<Dialogue>,
+    ) : OcrScreenState
     data class Error(val message: Int) : OcrScreenState
 }
 
@@ -43,7 +49,7 @@ class OcrViewModel(application: Application) : AndroidViewModel(application) {
 
         state = OcrScreenState.Processing
         scan = viewModelScope.launch {
-            val bitmap = try {
+            val image = try {
                 withContext(Dispatchers.IO) { decodeImage(resolver, uri) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -53,8 +59,10 @@ class OcrViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             state = try {
-                val recognition = withContext(Dispatchers.Default) { recognizer.recognize(bitmap) }
-                OcrScreenState.Result(bitmap, recognition)
+                withContext(Dispatchers.Default) {
+                    val recognition = recognizer.recognize(image.bitmap, image.width, image.height)
+                    OcrScreenState.Result(image.bitmap, recognition, groupDialogues(recognition))
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -69,20 +77,20 @@ class OcrViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-private const val MAX_IMAGE_SIDE = 3200
+private data class DecodedImage(val bitmap: Bitmap, val width: Int, val height: Int)
 
-private fun decodeImage(resolver: ContentResolver, uri: Uri): Bitmap {
+private fun decodeImage(resolver: ContentResolver, uri: Uri): DecodedImage {
     val source = ImageDecoder.createSource(resolver, uri)
-    return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+    var width = 0
+    var height = 0
+    val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val (width, height) = info.size.let { it.width to it.height }
-        val longestSide = maxOf(width, height)
-        if (longestSide > MAX_IMAGE_SIDE) {
-            val scale = MAX_IMAGE_SIDE.toDouble() / longestSide
-            decoder.setTargetSize(
-                (width * scale).roundToInt().coerceAtLeast(1),
-                (height * scale).roundToInt().coerceAtLeast(1),
-            )
+        width = info.size.width
+        height = info.size.height
+        val (targetWidth, targetHeight) = importSize(width, height)
+        if (targetWidth != width || targetHeight != height) {
+            decoder.setTargetSize(targetWidth, targetHeight)
         }
     }
+    return DecodedImage(bitmap, width, height)
 }
