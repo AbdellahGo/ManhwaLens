@@ -22,7 +22,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -34,6 +38,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.abdellahgo.manhwalens.learning.FrenchSpeech
+import com.abdellahgo.manhwalens.learning.LearningSettings
 import com.abdellahgo.manhwalens.ocr.OcrBlock
 import com.abdellahgo.manhwalens.ocr.PixelBounds
 
@@ -44,7 +50,10 @@ internal fun OcrScreen(
     scannerEnabled: Boolean,
     toggleScanner: () -> Unit,
     chooseImage: () -> Unit,
+    speech: FrenchSpeech,
+    prepareModels: () -> Unit,
 ) {
+    var showLearningSettings by rememberSaveable { mutableStateOf(false) }
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -66,6 +75,9 @@ internal fun OcrScreen(
                     Button(onClick = chooseImage, enabled = state != OcrScreenState.Processing) {
                         Text(stringResource(R.string.choose_image))
                     }
+                    Button(onClick = { showLearningSettings = true }) {
+                        Text(stringResource(R.string.learning_settings))
+                    }
                 }
 
                 when (state) {
@@ -80,6 +92,9 @@ internal fun OcrScreen(
                     is OcrScreenState.Result -> RecognitionResults(state)
                 }
             }
+        }
+        if (showLearningSettings) {
+            LearningSettings(speech, prepareModels) { showLearningSettings = false }
         }
     }
 }

@@ -12,8 +12,8 @@ Manhwa Lens is a native Android app for learning French while reading comics. It
 ## Study a dialogue
 
 - Each card has **Translate**, **Speak**, **Edit**, and **Copy** controls. Tap a word to translate, speak, or copy it separately.
-- The first translation request downloads the French and Arabic models as needed. Later translations run on-device, including offline. French remains visible with the Arabic result.
-- Tap the speech rate to cycle through 0.70×, 0.85×, and 1.00×. Install an offline French voice in Android's text-to-speech settings if the app reports a missing voice.
+- Open **Learning settings** to download the French and Arabic models before reading. You can also download them on the first translation request. Android keeps the models for offline use across app restarts and ordinary updates. French remains visible with the Arabic result.
+- Use **Learning settings** to preview or choose an installed offline French voice. Install a French voice or change the preferred engine in Android's text-to-speech settings. Tap the overlay speech rate to cycle through 0.70×, 0.85×, and 1.00×.
 - **Edit** keeps the original OCR available. **Restore OCR** returns to it. Translation, speech and copying use the saved correction.
 
 For content Android cannot capture, use an accessible browser edition, choose an image, or share a single image to **Manhwa Lens**. Imported images show the original OCR text, dialogue groups, blocks, lines, coordinate boxes, and recognition time.
@@ -33,4 +33,4 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. For rou
 
 Scan images and results are held in memory while the panel is open. Standard imports retain the 3,200-pixel side limit. Long strips can use up to 9,600 pixels on the longer side within a roughly five-megapixel budget. Displayed coordinates refer to the decoded, upright image.
 
-See [PROJECT_STATE.md](PROJECT_STATE.md) for device validation and accuracy measurements.
+See [PROJECT_STATE.md](PROJECT_STATE.md) for device validation and [the M2.1 quality benchmark](docs/QUALITY_BENCHMARK.md) for the translation and speech comparison.

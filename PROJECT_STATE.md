@@ -1,4 +1,16 @@
-# Manhwa Lens · M1.2 + M2
+# Manhwa Lens · M2.1
+
+## M2.1 quality and delivery
+
+- The reported California output reproduced when the French input contained `CA` or `ca`. Accented `ça` preserved the meaning in both cases. The explicit two-stage test showed that ML Kit carried `Ca` into English and expanded it in Arabic. The Xiaomi's original API input is unknown. The app preserves raw OCR and uses the user's exact edit for translation and speech.
+- The [46-case benchmark](docs/QUALITY_BENCHMARK.md) flagged 29 ML Kit, 21 direct OPUS, and 18 NLLB outputs. OPUS introduced severe short-dialogue errors. NLLB still failed the uppercase example and carries substantial storage and license constraints. ML Kit remains the shipped offline backend.
+- **Learning settings** checks both installed translation models, offers explicit preparation, and shows the active language download and retry state. The activity and scanner share one process-level preparation, and ML Kit keeps the model files across sessions and updates. On the existing Android 16 AVD, a clean app-data state showed Not installed. After an offline failure and a force-stop during the French download, the retry reached Ready in 18 seconds. A data-preserving APK update and emulator reboot kept Ready with no active network, and all 46 translations ran offline.
+- TTS now attempts fr-FR and verifies the selected offline French Android voice. Learning settings previews and persists a voice per engine. Actual French speech audio was exported for Google and Piper candidates. Audible pronunciation on the Xiaomi remains pending. Its native WEBTOON capture remains subject to Android's protected-window handling.
+- The final APK scanned an original page in Chrome on the emulator, translated a French card while offline, and completed full-card and selected-word speech requests. It showed six of seven groups in 2,417 ms and restored all seven via All text. A localhost IP address, a tab count and a combined navigation label still appeared in Dialogue only on this fixture. Filtering behavior was left unchanged in M2.1. A controlled secure window returned zero cards with the import/share fallback, and Stop removed the projection and service.
+- The selected Google French voice stayed selected after force-stop and relaunch. A newly started scanner service translated another card with the default network absent. Sharing a newly registered synthetic PNG through Android showed OCR, dialogue groups, and text blocks with pixel bounds. The known `Bonjourà` spacing error still appeared.
+- `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest`, and `lintDebug` passed. All 19 unit tests and eight Android 16 emulator instrumentation tests passed. Lint reported zero errors and 15 warnings. Version 0.2.1 signed debug APKs are [universal](app/build/outputs/apk/debug/app-debug.apk) and [ARM64](app/build/outputs/apk/arm64/app-debug-arm64.apk). SDK and ABI metadata and signatures were checked. No physical-device tests ran for M2.1.
+
+## M1.2 + M2 baseline
 
 ## Scanner refinement
 

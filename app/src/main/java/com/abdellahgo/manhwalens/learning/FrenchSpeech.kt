@@ -11,6 +11,18 @@ import android.util.Log
 import android.widget.Toast
 import com.abdellahgo.manhwalens.R
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal data class FrenchVoice(val id: String, val locale: String)
+
+internal data class SpeechVoices(
+    val loading: Boolean = false,
+    val engine: String? = null,
+    val options: List<FrenchVoice> = emptyList(),
+    val selected: String? = null,
+    val error: Int? = null,
+)
 
 internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     private val settings = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
@@ -18,10 +30,14 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     private val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private var engine: TextToSpeech? = null
     private var voice: Voice? = null
+    private var engineId: String? = null
+    private var eligible: List<Voice> = emptyList()
     private var pending: String? = null
     private var utterance: String? = null
     private var sequence = 0L
     private var closed = false
+    private val voiceState = MutableStateFlow(SpeechVoices())
+    val voices = voiceState.asStateFlow()
 
     var rate: SpeechRate = SpeechRate.stored(settings.getString("rate", null))
         private set
@@ -38,14 +54,45 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
             show(R.string.speech_too_long)
             return
         }
+        refreshEngine()
         if (voice != null) {
             play(text)
             return
         }
         pending = text
-        if (engine == null) {
-            show(R.string.speech_preparing)
-            engine = TextToSpeech(context.applicationContext) { status -> handler.post { initialized(status) } }
+        if (engine == null) show(R.string.speech_preparing)
+        loadVoices()
+    }
+
+    fun loadVoices() {
+        if (closed) return
+        refreshEngine()
+        if (engine != null) return
+        voiceState.value = SpeechVoices(loading = true)
+        engine = TextToSpeech(context.applicationContext) { status -> handler.post { initialized(status) } }
+    }
+
+    fun selectVoice(id: String) {
+        val client = engine ?: return
+        val choice = eligible.firstOrNull { it.name == id } ?: return
+        if (!applyVoice(client, choice)) {
+            show(R.string.speech_error)
+            return
+        }
+        stop()
+        engineId?.let { settings.edit().putString("voice:$it", id).apply() }
+        voiceState.value = voiceState.value.copy(selected = id)
+    }
+
+    private fun refreshEngine() {
+        val client = engine ?: return
+        if (engineId != null && client.defaultEngine != engineId) {
+            stop()
+            client.shutdown()
+            engine = null
+            engineId = null
+            voice = null
+            eligible = emptyList()
         }
     }
 
@@ -56,18 +103,31 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
             unavailable(R.string.speech_no_engine)
             return
         }
-        val selected = client.voices.orEmpty()
+        val france = client.setLanguage(Locale.FRANCE)
+        if (france < TextToSpeech.LANG_AVAILABLE) {
+            val french = client.setLanguage(Locale.FRENCH)
+            trace("speech language status fr-FR=$france fr=$french")
+        }
+        // Some offline engines only resolve French by voice ID. Playback still requires the
+        // explicitly selected French voice to be reported back by the engine.
+        engineId = client.defaultEngine
+        eligible = client.voices.orEmpty()
             .filter { it.locale.language == Locale.FRENCH.language && !it.isNetworkConnectionRequired &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
             .sortedWith(compareByDescending<Voice> { it.locale.country == Locale.FRANCE.country }
                 .thenByDescending { it.quality }.thenBy { it.latency })
-            .firstOrNull { client.setVoice(it) == TextToSpeech.SUCCESS }
+        val preferred = savedVoice()
+        val selected = (listOfNotNull(preferred) + eligible.filterNot { it == preferred })
+            .firstOrNull { applyVoice(client, it) }
         if (selected == null) {
             unavailable(R.string.speech_no_french_voice)
             return
         }
-        voice = selected
-        trace("speech ready locale=${selected.locale.toLanguageTag()} offline=true")
+        val label = client.engines.firstOrNull { it.name == engineId }?.label ?: engineId
+        voiceState.value = SpeechVoices(engine = label, selected = selected.name,
+            options = eligible.map { FrenchVoice(it.name, it.locale.toLanguageTag()) })
+        trace("speech ready engine=$engineId voice=${selected.name} locale=${selected.locale.toLanguageTag()} " +
+            "quality=${selected.quality} offline=true")
         client.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) = trace("speech started")
             override fun onDone(id: String) { handler.post { if (utterance == id) utterance = null }; trace("speech done") }
@@ -82,6 +142,17 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
 
     private fun play(text: String) {
         val client = engine ?: return
+        savedVoice()?.takeIf { it != voice }?.let {
+            if (!applyVoice(client, it)) {
+                show(R.string.speech_error)
+                return
+            }
+        }
+        val current = client.voice
+        if (current?.locale?.language != Locale.FRENCH.language || current.isNetworkConnectionRequired) {
+            show(R.string.speech_no_french_voice)
+            return
+        }
         val id = "lens-${++sequence}"
         utterance = id
         if (client.setSpeechRate(rate.value) != TextToSpeech.SUCCESS ||
@@ -91,6 +162,17 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         } else {
             trace("speech accepted rate=${rate.value}")
         }
+    }
+
+    private fun savedVoice(): Voice? {
+        val saved = engineId?.let { settings.getString("voice:$it", null) }
+        return eligible.firstOrNull { it.name == saved }
+    }
+
+    private fun applyVoice(client: TextToSpeech, selected: Voice): Boolean {
+        if (client.setVoice(selected) != TextToSpeech.SUCCESS || client.voice?.name != selected.name) return false
+        voice = selected
+        return true
     }
 
     private fun playbackFailed(id: String) {
@@ -111,6 +193,10 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         pending = null
         engine?.shutdown()
         engine = null
+        engineId = null
+        voice = null
+        eligible = emptyList()
+        voiceState.value = SpeechVoices(error = message)
         trace("speech unavailable")
         show(message)
     }

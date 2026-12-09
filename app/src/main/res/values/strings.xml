@@ -79,5 +79,18 @@
     <string name="translation_offline">Connect to the internet to download missing language models, then tap Translate again.</string>
     <string name="translation_model_failed">The language model could not be downloaded. Tap Translate to retry.</string>
     <string name="translation_failed">Translation failed on this device. Tap Translate to retry.</string>
+    <string name="learning_settings">Learning settings</string>
+    <string name="translation_models">French and Arabic offline translation models</string>
+    <string name="models_checking">Checking installed models…</string>
+    <string name="models_missing">Not installed</string>
+    <string name="models_ready">Ready for offline translation</string>
+    <string name="models_offline">Download failed. Connect to the internet and retry.</string>
+    <string name="models_failed">Download failed. Try again.</string>
+    <string name="models_prepare">Download models</string>
+    <string name="models_retry">Retry download</string>
+    <string name="french_voice">Offline French voice</string>
+    <string name="speech_preview">Preview voice</string>
+    <string name="speech_choose_voice">Choose voice</string>
+    <string name="speech_preview_text" translatable="false">Les hommes sont ici. Je suis prêt.</string>
     <string name="reading_area_rotated">Rescan after changing the screen layout to set a reading area.</string>
 </resources>

@@ -20,10 +20,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import com.abdellahgo.manhwalens.learning.FrenchSpeech
+import com.abdellahgo.manhwalens.learning.TranslationModels
 import com.abdellahgo.manhwalens.scanner.ScannerService
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var model: OcrViewModel
+    private val speech by lazy { FrenchSpeech(this) }
     private var canShowOverlay by mutableStateOf(false)
     private val pickImage = registerForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) model.importImage(uri)
@@ -44,6 +49,8 @@ class MainActivity : ComponentActivity() {
                 scannerEnabled = scannerEnabled,
                 toggleScanner = { toggleScanner(scannerEnabled) },
                 chooseImage = { pickImage.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                speech = speech,
+                prepareModels = { lifecycleScope.launch { TranslationModels.prepare(applicationContext) } },
             )
         }
         if (savedInstanceState == null) importShare(intent)
@@ -58,9 +65,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         canShowOverlay = Settings.canDrawOverlays(this)
+        lifecycleScope.launch { TranslationModels.refresh() }
         if (!canShowOverlay && ScannerService.enabled.value) {
             stopService(Intent(this, ScannerService::class.java))
         }
+    }
+
+    override fun onDestroy() {
+        speech.close()
+        super.onDestroy()
     }
 
     private fun toggleScanner(enabled: Boolean) {

@@ -2,26 +2,23 @@ package com.abdellahgo.manhwalens.learning
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.util.Log
 import android.util.LruCache
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.MlKitException
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class TranslationPhase { WAITING, FRENCH_MODEL, ARABIC_MODEL, TRANSLATING, OFFLINE, MODEL_FAILED, FAILED }
 
@@ -29,9 +26,8 @@ internal enum class TranslationPhase { WAITING, FRENCH_MODEL, ARABIC_MODEL, TRAN
 internal class ArabicTranslation(context: Context) : AutoCloseable {
     private val lock = Mutex()
     private val cache = LruCache<String, String>(80)
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val appContext = context.applicationContext
     private val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val modelManager = RemoteModelManager.getInstance()
     private var translator: Translator? = null
     private var closed = false
 
@@ -46,16 +42,7 @@ internal class ArabicTranslation(context: Context) : AutoCloseable {
                 trace("translation cached")
                 return@withLock it
             }
-            val modelsReady = try {
-                ensureModels(status)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                trace("model error ${(failure as? MlKitException)?.errorCode ?: failure.javaClass.simpleName}")
-                status(if (hasInternet()) TranslationPhase.MODEL_FAILED else TranslationPhase.OFFLINE)
-                false
-            }
-            if (!modelsReady) return@withLock null
+            if (!prepareModels(status)) return@withLock null
             try {
                 status(TranslationPhase.TRANSLATING)
                 val client = translator ?: Translation.getClient(
@@ -80,34 +67,26 @@ internal class ArabicTranslation(context: Context) : AutoCloseable {
         }
     }
 
-    private suspend fun ensureModels(status: (TranslationPhase) -> Unit): Boolean {
-        for ((language, progress) in models) {
-            val model = TranslateRemoteModel.Builder(language).build()
-            if (modelManager.isModelDownloaded(model).awaitResult()) continue
-            if (!hasInternet()) {
-                status(TranslationPhase.OFFLINE)
-                trace("model missing while offline")
-                return false
+    private suspend fun prepareModels(status: (TranslationPhase) -> Unit): Boolean = coroutineScope {
+        val phases = launch(start = CoroutineStart.UNDISPATCHED) {
+            TranslationModels.state.collect {
+                when (it) {
+                    ModelState.DOWNLOADING_FRENCH -> status(TranslationPhase.FRENCH_MODEL)
+                    ModelState.DOWNLOADING_ARABIC -> status(TranslationPhase.ARABIC_MODEL)
+                    else -> Unit
+                }
             }
-            status(progress)
-            trace("model downloading $language")
-            val finished = withTimeoutOrNull(180_000) {
-                modelManager.download(model, DownloadConditions.Builder().build()).awaitResult()
-                true
-            } ?: false
-            if (!finished) {
-                status(TranslationPhase.MODEL_FAILED)
-                return false
-            }
-            trace("model ready $language")
         }
-        return true
-    }
-
-    private fun hasInternet(): Boolean {
-        val network = connectivity.activeNetwork ?: return false
-        return connectivity.getNetworkCapabilities(network)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        try {
+            TranslationModels.prepare(appContext).also { ready ->
+                if (!ready) {
+                    status(if (TranslationModels.state.value == ModelState.OFFLINE) TranslationPhase.OFFLINE
+                        else TranslationPhase.MODEL_FAILED)
+                }
+            }
+        } finally {
+            phases.cancel()
+        }
     }
 
     private fun trace(event: String) {
@@ -121,19 +100,13 @@ internal class ArabicTranslation(context: Context) : AutoCloseable {
         cache.evictAll()
     }
 
-    private companion object {
-        val models = listOf(
-            TranslateLanguage.FRENCH to TranslationPhase.FRENCH_MODEL,
-            TranslateLanguage.ARABIC to TranslationPhase.ARABIC_MODEL,
-        )
-    }
 }
 
-private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+internal suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
     addOnCompleteListener { task ->
         when {
             task.isSuccessful -> continuation.resume(task.result)
-            task.isCanceled -> continuation.cancel()
+            task.isCanceled -> continuation.resumeWithException(IllegalStateException("ML Kit task canceled"))
             else -> continuation.resumeWithException(checkNotNull(task.exception))
         }
     }
