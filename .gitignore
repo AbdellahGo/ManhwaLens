@@ -7,6 +7,8 @@ local.properties
 .cxx/
 .externalNativeBuild/
 captures/
+dist/
+__pycache__/
 *.apk
 *.aab
 *.jks

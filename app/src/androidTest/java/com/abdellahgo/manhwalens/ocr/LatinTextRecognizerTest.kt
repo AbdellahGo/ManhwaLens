@@ -55,6 +55,29 @@ class LatinTextRecognizerTest {
         assertTrue(result.blocks.isEmpty())
     }
 
+    @Test
+    fun recognizesARegionShorterThanTheMlKitInputMinimum() {
+        val image = Bitmap.createBitmap(112, 24, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.WHITE)
+        }
+        try {
+            Canvas(image).drawText("Salut", 6f, 19f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 21f
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            val result = recognize(image)
+            assertEquals("Salut", result.text)
+            assertEquals(image.width, result.imageWidth)
+            assertEquals(image.height, result.imageHeight)
+            val bounds = checkNotNull(result.blocks.single().lines.single().bounds)
+            assertTrue(bounds.left in 0 until bounds.right && bounds.right <= image.width)
+            assertTrue(bounds.top in 0 until bounds.bottom && bounds.bottom <= image.height)
+        } finally {
+            image.recycle()
+        }
+    }
+
     private fun recognize(bitmap: Bitmap): OcrResult = runBlocking {
         LatinTextRecognizer().use { recognizer ->
             withTimeout(30_000) { recognizer.recognize(bitmap) }

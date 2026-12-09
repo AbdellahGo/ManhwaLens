@@ -1,4 +1,13 @@
-# Manhwa Lens · M2.1
+# Manhwa Lens · OCR recovery
+
+## Real French OCR results
+
+- Benchmarked two French comics using 20 real emulator browser screens, 104 reference lettering regions and 40 isolated crops. The current ML Kit engine achieved 93.67% character and 87.88% word accuracy on full screens. PP-OCRv6 Small achieved 97.70% and 95.53% on Android x86_64, with three completely missed regions against ML Kit's one. The capped Paddle run used 527 MiB peak PSS against ML Kit's 171 MiB and missed four regions. ARM64 execution and physical handset scan times were not measured. ML Kit remains the shipped engine. [Full benchmark](docs/OCR_BENCHMARK.md)
+- Version 0.2.2 fixes manual or imported OCR input with either side below 32 pixels. All seven real tight crops that used to fail returned text after the change, and three matched the reference exactly. Across the 40 tight crops, errors fell from 259 to 208 character edits and from 81 to 72 word edits. The patch preserved all 20 full-screen raw outputs and does not change automatic grouping or preprocessing.
+- The final build passed 19 unit tests, 10 Android 16 emulator instrumentation tests, and lint with zero errors and 17 warnings. A live 115 × 29 Chrome region returned one correct dialogue card in 251 ms and translated it offline. Existing French speech file generation, dialogue classification, and selection fallbacks passed regression checks. Audible speech, Android 11 ARM64 behavior and the reported reader's actual pages remain acceptance checks.
+- Signed local debug APKs are `dist/ManhwaLens-0.2.2-universal-debug.apk` and `dist/ManhwaLens-0.2.2-arm64-debug.apk`. Full references and actual OCR outputs are in `dist/ocr-benchmark/ground-truth-and-ocr.csv`. The real comic assets and verbatim text stay local and excluded from Git.
+
+## M2.1 baseline
 
 ## M2.1 quality and delivery
 
