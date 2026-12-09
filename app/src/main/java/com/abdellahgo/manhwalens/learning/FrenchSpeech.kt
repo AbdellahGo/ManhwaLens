@@ -1,0 +1,131 @@
+package com.abdellahgo.manhwalens.learning
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
+import android.util.Log
+import android.widget.Toast
+import com.abdellahgo.manhwalens.R
+import java.util.Locale
+
+internal class FrenchSpeech(private val context: Context) : AutoCloseable {
+    private val settings = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
+    private val handler = Handler(Looper.getMainLooper())
+    private val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private var engine: TextToSpeech? = null
+    private var voice: Voice? = null
+    private var pending: String? = null
+    private var utterance: String? = null
+    private var sequence = 0L
+    private var closed = false
+
+    var rate: SpeechRate = SpeechRate.stored(settings.getString("rate", null))
+        private set
+
+    fun cycleRate() {
+        rate = rate.next()
+        settings.edit().putString("rate", rate.name).apply()
+        trace("speech rate ${rate.value}")
+    }
+
+    fun speak(text: String) {
+        if (closed || text.isBlank()) return
+        if (text.length > TextToSpeech.getMaxSpeechInputLength()) {
+            show(R.string.speech_too_long)
+            return
+        }
+        if (voice != null) {
+            play(text)
+            return
+        }
+        pending = text
+        if (engine == null) {
+            show(R.string.speech_preparing)
+            engine = TextToSpeech(context.applicationContext) { status -> handler.post { initialized(status) } }
+        }
+    }
+
+    private fun initialized(status: Int) {
+        if (closed) return
+        val client = engine ?: return
+        if (status != TextToSpeech.SUCCESS) {
+            unavailable(R.string.speech_no_engine)
+            return
+        }
+        val selected = client.voices.orEmpty()
+            .filter { it.locale.language == Locale.FRENCH.language && !it.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+            .sortedWith(compareByDescending<Voice> { it.locale.country == Locale.FRANCE.country }
+                .thenByDescending { it.quality }.thenBy { it.latency })
+            .firstOrNull { client.setVoice(it) == TextToSpeech.SUCCESS }
+        if (selected == null) {
+            unavailable(R.string.speech_no_french_voice)
+            return
+        }
+        voice = selected
+        trace("speech ready locale=${selected.locale.toLanguageTag()} offline=true")
+        client.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String) = trace("speech started")
+            override fun onDone(id: String) { handler.post { if (utterance == id) utterance = null }; trace("speech done") }
+            @Deprecated("Required by Android's listener")
+            override fun onError(id: String) { handler.post { playbackFailed(id) } }
+            override fun onError(id: String, code: Int) { handler.post { playbackFailed(id) } }
+        })
+        val text = pending
+        pending = null
+        if (text != null) play(text)
+    }
+
+    private fun play(text: String) {
+        val client = engine ?: return
+        val id = "lens-${++sequence}"
+        utterance = id
+        if (client.setSpeechRate(rate.value) != TextToSpeech.SUCCESS ||
+            client.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS
+        ) {
+            playbackFailed(id)
+        } else {
+            trace("speech accepted rate=${rate.value}")
+        }
+    }
+
+    private fun playbackFailed(id: String) {
+        if (closed || utterance != id) return
+        utterance = null
+        trace("speech playback error")
+        show(R.string.speech_error)
+    }
+
+    fun stop() {
+        pending = null
+        utterance = null
+        engine?.stop()
+        trace("speech stopped")
+    }
+
+    private fun unavailable(message: Int) {
+        pending = null
+        engine?.shutdown()
+        engine = null
+        trace("speech unavailable")
+        show(message)
+    }
+
+    private fun show(message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
+    private fun trace(event: String) {
+        if (debug) Log.i("ManhwaStudy", event)
+    }
+
+    override fun close() {
+        closed = true
+        stop()
+        engine?.shutdown()
+        engine = null
+        voice = null
+    }
+}

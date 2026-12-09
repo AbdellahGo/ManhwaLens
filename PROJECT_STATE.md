@@ -1,4 +1,37 @@
-# Manhwa Lens · M1.1
+# Manhwa Lens · M1.2 + M2
+
+## Scanner refinement
+
+- M1.1 remains the foundation for Android bar insets, browser chrome, dialogue grouping, and the session reading area. The refinement hides the tested standalone episode-list label and compact, small domain-shaped watermarks with flat local margins, including unfamiliar suffixes. **All text** retains the original OCR cards. No automatic OCR correction or preprocessing was added.
+- On the new 900 × 1,160 synthetic reader fixture with six dialogue items and six nuisance items, M1.1 showed eight cards (six true positives and two false positives, 75% precision and 100% recall). M1.2 showed six cards (six true positives, zero false positives and zero false negatives, 100% precision and recall). The run had zero measured merges, splits, or order errors. On the prior mixed fixture, the final emulator run measured five true positives, one false positive, and one missed punctuation item (83.3% precision and recall), with zero measured merges or splits. Both samples were generated locally.
+- In the actual emulator overlay over the separate reader Activity, the first observed M1.1 scan showed 8 of 11 OCR groups (2,938 ms). M1.2 showed 6 of 11 (1,756 ms). Run conditions varied, so the timings are descriptive.
+- Six generated 405 × 102 styled quote crops, supplied at test runtime, measured 25 character and 22 word edits with native OCR (282 characters and 60 whitespace tokens). Upscale alone gave 26/23, grayscale contrast 27/23, grayscale contrast with 2× enlargement 22/22, and adaptive thresholding 76/30. The current comparison stays opt-in. The quote benchmark uses synthetic lettering generated from the supplied text.
+
+## Learning features
+
+- Card and word translation use one French-to-Arabic ML Kit translator per scanner session and a bounded in-memory cache. Each missing language model is downloaded only on explicit request. The overlay shows separate French and Arabic download stages, and identifies offline and download failures. French stays LTR and Arabic RTL. The Android manifest declares normal internet and connectivity permissions for model acquisition. The app supplies dialogue only to the on-device translator. [ML Kit translation](https://developers.google.com/ml-kit/language/translation/android)
+- French TTS uses an installed offline voice and Android queue replacement. **Stop speech** stops playback. Speech rate cycles through 0.70×, 0.85×, and 1.00× and persists in preferences. Engines and translator clients are closed with the scanner. [Android TextToSpeech](https://developer.android.com/reference/android/speech/tts/TextToSpeech)
+- Tap a French word for Translate, Speak, or Copy. The tokenizer retains French apostrophes, accented letters, and common internal hyphens. **Edit** displays the unmodified OCR under the edit field. **Restore OCR** restores that text exactly. The edited French drives card and word actions. Edits live with the current scan. The existing main-activity image import/share display continues to show OCR and original geometry.
+- Compact 48 dp icon targets replace the full-width per-card Copy controls. Close, Stop, Rescan, and region selection remain available. Native WEBTOON's previously measured `FLAG_SECURE` remains a platform restriction, and the overlay points to browser or accessible image alternatives.
+
+## Emulator checks
+
+- Used the existing `ManhwaLensM0` AVD as `emulator-5580` on Android 16, API 36, x86_64. Verified the floating button, Android's visible cancel and accept paths, a scan of the external synthetic reader, and All text recovery from six to eleven displayed cards. Saving a reading area narrowed results to one card, a new scan kept it, and Clear area restored six. The saved-area rescan took 1,375 ms on that run.
+- A first translation request with airplane mode and Wi-Fi/data disabled surfaced the connectivity message. After restoring networking, the French and Arabic models each downloaded through ML Kit in roughly 14 and 13 seconds. With the emulator's default network absent again, a newly edited card and its separately requested word returned Arabic. Retrying an original card logged a cache hit. Emulator screenshots showed French LTR and Arabic RTL, including with Arabic set as the app locale.
+- The default TTS engine initially lacked an offline French voice and the app reported it. Installed the standard French voice pack through Google TTS settings. At 0.70× with the default network absent, full-card and word requests both reported accepted, started, and completed. The three rate choices and Stop speech were exercised. Audible quality remains a physical-device acceptance check.
+- Copied an apostrophe-containing word into the focused edit field, saved a correction using Android's software keyboard, copied the corrected card back into the editor, and restored the exact OCR text. Verified the French word actions and edited-state label through UI Automator.
+- Moved the edit actions above the input after finding that the landscape keyboard covered the initial buttons. Verified Save and Restore with the keyboard open. A landscape rescan returned 11 OCR groups, five shown, in 1,043 ms at 2,400 × 1,080. A separate rotation invalidated a saved portrait area and restored the full-frame dialogue view on the next scan.
+- The controlled `FLAG_SECURE` reader returned zero cards in 676 ms and showed the browser, import, and share alternatives. The ordinary fixture retained its dark dialogue. Android's visible **Stop sharing** dialog ended capture, released the projection and virtual display, and triggered the app's rescan prompt. In a separate live capture, **Stop scanner** released the overlay, foreground service, projection, and virtual display.
+- Android Share and the system photo picker each passed the same 900 × 320 original PNG to the main activity. Both showed recognized text, dialogue groups and text blocks. The emulator still read `Bonjour à` as `Bonjourà` in the fixture.
+
+## M1.2 + M2 delivery
+
+- `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest`, and `lintDebug` passed. All 19 unit tests and six Android 16 emulator instrumentation tests passed. Lint reported zero errors, 18 warnings, and one hint.
+- Signed debug APKs are [universal](app/build/outputs/apk/debug/app-debug.apk) (128.5 MiB, arm64-v8a, armeabi-v7a, x86, x86_64) and [ARM64](app/build/outputs/apk/arm64/app-debug-arm64.apk) (55.7 MiB, arm64-v8a). Signatures and ABI lists were checked. The standard Gradle build still produces the universal APK.
+- Current learning actions are in the floating scanner cards. Image import and share retain the text and geometry view. Model acquisition requires connectivity for the first translation. French speech requires an installed offline French voice.
+- No Xiaomi tests were run for this milestone. Final physical-device acceptance covers the Android 11 overlay and keyboard, actual audible French speech, and filtering on varied real browser pages. The fixture measurements cover a limited set of layouts. The original stylized source crop was unavailable for a matched rescan.
+
+## M1.1 baseline
 
 ## Smart dialogue detection
 
@@ -62,9 +95,8 @@ The Xiaomi 22011119UY runs Android 11 (API 30) on ARM64. Instrumentation drew or
 - **Protected capture and Stop on Android 16.** The controlled `FLAG_SECURE` reader returned zero cards and displayed the import fallback. The same ordinary dark reader returned three cards. The Stop notification removed the overlay, foreground service, projection, and virtual display. Screen sleep on the emulator did not revoke the projection, so system-initiated revocation remains unverified.
 - **Image import regression on Android 16.** Importing the same generated PNG through the Sharesheet and system photo picker showed recognized text, dialogue groups, and OCR blocks in each case.
 
-## Known limitations and next milestone
+## M1 limitations
 
 - Protected apps control whether they show third-party overlays and whether Android delivers their pixels. An empty capture may also be a genuinely blank page or unreadable lettering. The scanner offers image import/share and does not infer a site's protection policy from darkness.
 - Geometry can join separate bubbles with nearly identical line spacing and alignment. The manual crop can isolate them. The current reading order covers common French layout and may need panel-aware ordering for complicated pages.
 - No further setup is required for M1. Android overlay permission and projection consent are still required for normal scanning.
-- M2 should add French-to-Arabic translation, French sentence and word playback, and corrections that retain the original OCR text.

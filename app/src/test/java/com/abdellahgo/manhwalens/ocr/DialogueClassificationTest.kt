@@ -78,6 +78,20 @@ class DialogueClassificationTest {
             result.map { it.kind })
     }
 
+    @Test
+    fun usesSizeAndBackgroundToSeparateUnfamiliarDomainFromNarration() {
+        val groups = listOf(
+            group("Tous les épisodes", 100, 54, 280, 19),
+            group("ATELIER.ART", 300, 410, 410, 13),
+            group("ATELIER.ART", 100, 530, 250, 32),
+            group("YA", 100, 190, 155, 32),
+            group("98 !", 220, 236, 280, 32),
+        )
+        val kinds = classifyDialogues(groups, 500, 720, pixel = { _, _ -> 0xFF262C38.toInt() }).map { it.kind }
+        assertEquals(listOf(TextKind.SECONDARY, TextKind.SECONDARY, TextKind.DIALOGUE, TextKind.DIALOGUE,
+            TextKind.DIALOGUE), kinds)
+    }
+
     private fun group(text: String, left: Int, top: Int, right: Int, height: Int, confidence: Float = 0.96f): Dialogue {
         val box = PixelBounds(left, top, right, top + height)
         return Dialogue(listOf(OcrLine(text, box, confidence = confidence)), box)

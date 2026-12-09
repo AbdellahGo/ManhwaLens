@@ -17,10 +17,11 @@ private val chapter = Regex(
 private val navigation = Regex("""^[#<>‹›«»←→]?\s*\d{1,5}(?:\s*/\s*\d{1,5})?\s*[<>‹›«»←→]?$""")
 private val control = Regex("""^(?:menu|search|rechercher|accueil|pr[ée]c[ée]dent|suivant|previous|next|chapitres)$""", RegexOption.IGNORE_CASE)
 private val episodeControl = Regex(
-    """^[<>‹›←→«»\s]*(?:(?:[ée]pisode|chapitre)\s+(?:pr[ée]c[ée]dent|suivant)|(?:prochain|dernier)\s+[ée]pisode|liste\s+des?\s+[ée]pisodes|(?:previous|next)\s+(?:episode|chapter))[<>‹›←→«»\s]*$""",
+    """^[<>‹›←→«»\s]*(?:(?:[ée]pisode|chapitre)\s+(?:pr[ée]c[ée]dent|suivant)|(?:prochain|dernier)\s+[ée]pisode|(?:liste\s+des?|tous\s+les|voir\s+les)\s+[ée]pisodes|(?:previous|next)\s+(?:episode|chapter))[<>‹›←→«»\s]*$""",
     RegexOption.IGNORE_CASE,
 )
 private val addressSpacing = Regex("""\s*([./])\s*""")
+private val domainWatermark = Regex("""^(?:[\p{L}\d-]{2,}\.)+[\p{L}]{2,15}$""")
 
 /** Classification changes presentation only. OCR groups, their order, and their text remain intact. */
 internal fun classifyDialogues(
@@ -63,6 +64,8 @@ internal fun classifyDialogues(
                 val upperCase = text.any(Char::isLetter) && text.none(Char::isLowerCase)
                 when {
                     addresses[i] && (inToolbar || edge || (flat && (small || upperCase || '/' in text))) ->
+                        TextKind.SECONDARY
+                    flat && small && upperCase && domainWatermark.matches(text.replace(addressSpacing, "$1")) ->
                         TextKind.SECONDARY
                     chapters[i] && (inToolbar || flat && (small || edge)) -> TextKind.SECONDARY
                     navigation.matches(text) && (inToolbar || flat && edge &&

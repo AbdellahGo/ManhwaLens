@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -32,6 +33,24 @@ public final class ComicFixtureActivity extends Activity {
 
             @Override
             protected void onDraw(Canvas canvas) {
+                if (getIntent().getBooleanExtra("learning", false)) {
+                    canvas.drawColor(0xFF202C3A);
+                    int top = 0;
+                    int bottom = getHeight();
+                    if (android.os.Build.VERSION.SDK_INT >= 30 && getRootWindowInsets() != null) {
+                        android.graphics.Insets insets = getRootWindowInsets().getInsets(
+                            android.view.WindowInsets.Type.systemBars());
+                        top = insets.top;
+                        bottom -= insets.bottom;
+                    }
+                    float scale = Math.min(getWidth() / 900f, (bottom - top) / 1160f);
+                    canvas.save();
+                    canvas.translate((getWidth() - 900 * scale) / 2, top);
+                    canvas.scale(scale, scale);
+                    drawLearning(canvas);
+                    canvas.restore();
+                    return;
+                }
                 if (getIntent().getBooleanExtra("smart", false)) {
                     canvas.drawColor(0xFF243344);
                     float scale = Math.min(getWidth() / 900f, getHeight() / 990f);
@@ -90,6 +109,32 @@ public final class ComicFixtureActivity extends Activity {
         drawText(canvas, p, "… !", 614, 722, 50, Color.WHITE);
         drawText(canvas, p, "CRAC !", 91, 685, 53, 0xFFFFCE98);
         drawText(canvas, p, "Je te vois.", -13, 835, 54, Color.WHITE);
+    }
+
+    static void drawLearning(Canvas canvas) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        canvas.drawColor(0xFF202C3A);
+        p.setColor(0xFFF9F7FD);
+        canvas.drawRect(0, 0, 900, 166, p);
+        drawText(canvas, p, "+ 24o lecture.exemple.net/lire", 58, 60, 32, Color.BLACK);
+        drawText(canvas, p, "Tous les épisodes", 68, 128, 28, Color.BLACK);
+        drawText(canvas, p, "# 12", 736, 128, 28, Color.BLACK);
+        p.setColor(0xFFFFE6B8);
+        canvas.drawRoundRect(52, 200, 855, 379, 25, 25, p);
+        drawText(canvas, p, "L’homme arrive.", 99, 279, 55, 0xFF21160D);
+        drawText(canvas, p, "Qu’est-ce qu’il tient ?", 99, 339, 50, 0xFF21160D);
+        drawText(canvas, p, "98 !", 195, 534, 48, 0xFFEDDCDF);
+        drawText(canvas, p, "YA", 638, 520, 49, Color.WHITE);
+        drawText(canvas, p, "ATELIER.ART", 690, 602, 27, 0xFF9BA7B3);
+        p.setTypeface(Typeface.create("serif", Typeface.BOLD_ITALIC));
+        drawText(canvas, p, "J'AI DÉJÀ VU CETTE ÎLE !", 62, 722, 43, 0xFFDCEEDD);
+        p.setTypeface(Typeface.DEFAULT);
+        drawText(canvas, p, "… !", 600, 853, 48, 0xFFFFE8B8);
+        drawText(canvas, p, "À l’aube, la gare était vide.", -12, 961, 46, Color.WHITE);
+        p.setColor(0xFFF2F1EE);
+        canvas.drawRect(0, 1045, 900, 1160, p);
+        drawText(canvas, p, "Épisode suivant", 76, 1104, 28, Color.BLACK);
+        drawText(canvas, p, "13", 765, 1105, 28, Color.BLACK);
     }
 
     private static void drawText(Canvas canvas, Paint p, String text, int x, int y, int size, int color) {

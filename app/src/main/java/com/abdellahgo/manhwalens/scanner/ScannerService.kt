@@ -18,8 +18,12 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
+import android.widget.Toast
 import com.abdellahgo.manhwalens.MainActivity
 import com.abdellahgo.manhwalens.R
+import com.abdellahgo.manhwalens.learning.ArabicTranslation
+import com.abdellahgo.manhwalens.learning.FrenchSpeech
+import com.abdellahgo.manhwalens.learning.StudyCard
 import com.abdellahgo.manhwalens.ocr.ClassifiedDialogue
 import com.abdellahgo.manhwalens.ocr.LatinTextRecognizer
 import com.abdellahgo.manhwalens.ocr.MAX_ENHANCEMENT_PIXELS
@@ -45,6 +49,9 @@ class ScannerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val recognizerResource = lazy { LatinTextRecognizer() }
     private val recognizer by recognizerResource
+    private val translationResource = lazy { ArabicTranslation(this) }
+    private val translation by translationResource
+    private lateinit var speech: FrenchSpeech
     private lateinit var windows: ScannerWindows
     private var frames: ProjectionFrames? = null
     private var scan: Job? = null
@@ -60,7 +67,12 @@ class ScannerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        windows = ScannerWindows(this, ::requestScan, ::dismiss, { stopSelf() })
+        speech = FrenchSpeech(this)
+        windows = ScannerWindows(
+            this, ::requestScan, ::dismiss, { stopSelf() }, speech,
+            cachedTranslation = { if (translationResource.isInitialized()) translation.cached(it) else null },
+            translate = { text, status, done -> scope.launch { done(translation.translate(text, status)) } },
+        )
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.scanner_channel), NotificationManager.IMPORTANCE_LOW)
         )
@@ -94,6 +106,7 @@ class ScannerService : Service() {
 
     private fun requestScan() {
         if (scan?.isActive == true || consentRequest != null) return
+        windows.resetResultsScroll()
         lastFrame = null
         lastResult = null
         val active = frames
@@ -217,11 +230,12 @@ class ScannerService : Service() {
         val result = lastResult ?: return
         draw {
             windows.showResults(
-                result.groups, result.recognition.durationMillis, result.scanTime, showAll,
+                result.groups, result.studyCards, result.recognition.durationMillis, result.scanTime, showAll,
                 toggleMode = { showAll = !showAll; renderResults() },
                 selectRegion = ::chooseRegion,
                 clearArea = if (readingArea != null) ({ saveArea(null) }) else null,
                 compareOcr = result.comparisonCrop?.let { { compareOcr(result, it) } },
+                refresh = ::renderResults,
             )
         }
     }
@@ -254,6 +268,7 @@ class ScannerService : Service() {
                 scanRegion = { bounds ->
                     if (scan?.isActive != true) {
                         val crop = Bitmap.createBitmap(image, bounds.left, bounds.top, bounds.width, bounds.height)
+                        windows.resetResultsScroll()
                         scan = scope.launch { analyze(crop, SystemClock.elapsedRealtime()) }
                     }
                 },
@@ -265,6 +280,10 @@ class ScannerService : Service() {
     private fun saveArea(area: PixelBounds?) {
         val image = lastFrame ?: return
         val result = lastResult ?: return
+        if (area != null && frameGeometry?.rotation != windows.displayRotation()) {
+            Toast.makeText(this, R.string.reading_area_rotated, Toast.LENGTH_SHORT).show()
+            return
+        }
         readingArea = area
         if (result.fullFrame) {
             lastResult = result.copy(groups = classifyDialogues(
@@ -275,6 +294,7 @@ class ScannerService : Service() {
     }
 
     private fun dismiss() {
+        windows.resetResultsScroll()
         lastFrame = null
         lastResult = null
         draw { windows.showButton() }
@@ -282,6 +302,8 @@ class ScannerService : Service() {
 
     private fun projectionStopped() {
         scan?.cancel()
+        speech.stop()
+        windows.resetResultsScroll()
         endProjection()
         lastFrame = null
         lastResult = null
@@ -307,11 +329,6 @@ class ScannerService : Service() {
         frames?.onConfigurationChanged()
         if (frameGeometry?.rotation != windows.displayRotation()) {
             readingArea = null
-            if (scan?.isActive != true && consentRequest == null) {
-                lastFrame = null
-                lastResult = null
-                draw { windows.showButton() }
-            }
         }
         draw { windows.fitToScreen() }
     }
@@ -326,6 +343,8 @@ class ScannerService : Service() {
         lastResult = null
         runCatching { windows.hide() }
         if (recognizerResource.isInitialized()) recognizer.close()
+        if (translationResource.isInitialized()) translation.close()
+        speech.close()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -383,6 +402,7 @@ class ScannerService : Service() {
         val fullFrame: Boolean,
         val comparisonCrop: Bitmap?,
         val enhanced: OcrResult? = null,
+        val studyCards: List<StudyCard> = groups.map { StudyCard(it.dialogue.text) },
     )
 
     private data class FrameGeometry(
