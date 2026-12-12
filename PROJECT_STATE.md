@@ -1,4 +1,18 @@
-# Manhwa Lens · OCR recovery
+# Manhwa Lens · 0.3.0 core replacement
+
+## Current development build
+
+Branch refactor/core-engine-replacement, base and local checkpoint checkpoint/pre-core-73ac1ad. The prior milestone notes below describe their historical builds. **Open for acceptance**, with significant accuracy, latency and translation limitations. [Full core report](CORE_ENGINE_REPORT.md) · [Sources and licenses](docs/CORE_COMPONENTS.md) · [Checksums](tools/engines.sha256) · [Translation comparison](docs/core-translation.csv).
+
+- Capture and import use PP-OCRv6 Small by default, with optional PP-OCRv6 Tiny in Learning settings and explicit ML Kit Latin 16.0.1 error fallback. Official Android SDK 5cf92330 and both model pairs are Apache-2.0. ONNX Runtime Android 1.21.1 is MIT and OpenCV Android 4.12.0 is Apache-2.0. Adapted Apache-2.0 BubbleClusterer 64a7aa2c reuses detected lines. No second detector. The AGPL segmentation model and GPL MST grouping were excluded. Raw lines, NFC reconstruction and edits are distinct.
+- Android 11 ARM64 Xiaomi 22011119UY, 20 real frames and 104 labels. ML Kit 93.46% character and 88.89% word accuracy, Small 97.70% and 95.53%, Tiny 96.44% and 92.64%. Small yielded 78 exact regions, three missed, four merges, eight splits and 85 one-to-one. Delivered Small cold / warm median 7821 / 6848 ms, sampled peak 630 MiB. Tiny 2724 / 1717 ms and 419 MiB. A separate three-panel handwritten set had more Small character errors than ML Kit. No user-supplied manhwa frames were available.
+- On-device Arabic remains ML Kit 17.0.3. The 46-case phone review flagged 25 outputs. Accented ça passed the regression, but ca still became California. HY-MT territory restrictions prevented validation. Direct OPUS again failed uppercase and repeated short inputs. No translation upgrade is claimed.
+- Optional independent GPL-3.0-or-later SIWIS service uses Sherpa-ONNX 2.0.4 (Apache-2.0), Piper Phonemize 1.6.1 (GPL) and French SIWIS medium 3aa81dc9 (dataset CC BY 4.0). The app checks signing identity and retains Android offline French as fallback. Phone first PCM 5005 ms cold, 592 ms warm median. WAV review heard no letter spelling in either solid sentence. The default engine setting is unchanged.
+- Debug build, test build and lint succeeded. 31 JVM tests, 11 final Android 16 instrumentation tests and both final Xiaomi checks of the core chain and the full page set passed. Tiny held-out instrumentation also passed on the Xiaomi. Lint reported zero errors and 23 app / four voice warnings. Android 16 x86_64 live Chrome scan, rescan, original-text recovery, editor, speech and projection stop were checked. Native WEBTOON remains restricted. Use accessible browser, import or sharing.
+- Verified debug signatures and ABIs. Installed both ARM64 packages on the phone and both universal packages on the emulator. [ARM64 app](dist/ManhwaLens-0.3.0-arm64-debug.apk), [ARM64 voice](dist/SIWIS-1.0-arm64-debug.apk), [universal app](dist/ManhwaLens-0.3.0-universal-debug.apk), [universal voice](dist/SIWIS-1.0-universal-debug.apk). [Phone audio](dist/core/physical-final/solid.wav) and [local OCR comparison](dist/core/main/ground-truth-and-ocr.csv) remain outside Git.
+- No setup needed on the connected phone. Final acceptance requires listening on the phone speaker and checking live browser dialogue on the user's actual reading material, warm latency and sustained memory pressure. Prioritize a lower-cost detector that preserves Small recognition and a licensed direct translator that survives uppercase and short-word regressions.
+
+## Earlier OCR recovery build
 
 ## Real French OCR results
 

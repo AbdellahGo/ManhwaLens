@@ -1,6 +1,12 @@
 # Manhwa Lens
 
-Manhwa Lens is a native Android app for learning French while reading comics. It runs ML Kit OCR on-device and offers French-to-Arabic translation, French speech, and manual corrections from the floating results.
+Manhwa Lens is a native Android app for learning French while reading comics. It runs PaddleOCR PP-OCRv6 on-device and offers French-to-Arabic translation, French speech, and manual corrections from the floating results.
+
+## Engine setup
+
+The signed Manhwa Lens app includes Small (default, best measured recognition) and Tiny (faster, more misses). Switch in **Learning settings**. The result names the engine. A native initialization or inference failure uses a labeled ML Kit fallback. All three engines work offline.
+
+For French neural speech, install the locally built SIWIS companion APK signed with the same key. Android exposes it as a separate offline TTS service. Manhwa Lens selects it directly without changing your default. Without it, install or choose an offline French voice. Arabic translation still uses ML Kit. See [measurements and remaining failures](CORE_ENGINE_REPORT.md).
 
 ## Scan a page
 
@@ -14,7 +20,7 @@ Manhwa Lens is a native Android app for learning French while reading comics. It
 - Each card has **Translate**, **Speak**, **Edit**, and **Copy** controls. Tap a word to translate, speak, or copy it separately.
 - Open **Learning settings** to download the French and Arabic models before reading. You can also download them on the first translation request. Android keeps the models for offline use across app restarts and ordinary updates. French remains visible with the Arabic result.
 - Use **Learning settings** to preview or choose an installed offline French voice. Install a French voice or change the preferred engine in Android's text-to-speech settings. Tap the overlay speech rate to cycle through 0.70×, 0.85×, and 1.00×.
-- **Edit** keeps the original OCR available. **Restore OCR** returns to it. Translation, speech and copying use the saved correction.
+- **Edit** keeps the original OCR available. **Restore OCR** returns to the reconstructed dialogue. The editor shows the untouched visual lines. Translation, speech and copying use the saved correction.
 
 For content Android cannot capture, use an accessible browser edition, choose an image, or share a single image to **Manhwa Lens**. Imported images show the original OCR text, dialogue groups, blocks, lines, coordinate boxes, and recognition time.
 
@@ -22,11 +28,16 @@ For content Android cannot capture, use an accessible browser edition, choose an
 
 Use JDK 17, Android SDK Platform 36 and Build Tools 35.0.0. Open the project in Android Studio or set `ANDROID_HOME` to your SDK. You can also set `sdk.dir` in the ignored `local.properties`. The app supports Android 9 (API 28) and later.
 
-On Windows, run:
+On Windows, prepare the pinned OCR assets once before building. The command downloads the verified SDK libraries and model files. If you have the local benchmark cache, pass -BenchmarkCache .gradle/ocr-lab/android-bench to reuse it. Model weights stay under ignored engine-cache/. For the independent voice build see [voice setup and licensing](voice/README.md).
+
+Run the following commands with only the intended test device connected or use the explicit serial workflow below.
 
 ```powershell
-.\gradlew.bat :app:assembleDebug :app:lintDebug
-.\gradlew.bat :app:connectedDebugAndroidTest
+.\tools\prepare-ocr.ps1
+.\gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5580 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5580 shell am instrument -w com.abdellahgo.manhwalens.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. For routine development, boot the existing AVD and choose its serial from `adb devices`. Use `adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk` if it is running as `emulator-5580`. Use Android's visible consent dialog for the capture tests. On macOS or Linux, use `sh ./gradlew`.

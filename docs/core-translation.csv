@@ -1,0 +1,47 @@
+ID,French,Xiaomi Arabic,Xiaomi ms,Review,Emulator ms,OPUS desktop ms
+solid,Il est solide.,إنه قوي.,1114,Meaning acceptable for this sample,273,87
+solid_upper,IL EST SOLIDE.,إنه قوي.,148,Meaning acceptable for this sample,53,78
+break,Impossible de briser ça avec une force normale.,لا يمكن كسر ذلك مع قوة عادية.,253,Meaning acceptable for this sample,88,129
+break_upper,IMPOSSIBLE DE BRISER ÇA AVEC UNE FORCE NORMALE.,لا يمكن كسر ذلك مع قوة عادية.,254,Meaning acceptable for this sample,86,119
+break_ocr,IMPOSSIBLE DE BRISER CA AVEC UNE FORCE NORMALE.,لا يمكن كسر كاليفورنيا مع قوة عادية.,256,Hallucinated California,99,186
+break_ocr_lower,Impossible de briser ca avec une force normale.,لا يمكن كسر كاليفورنيا مع قوة عادية.,263,Hallucinated California,97,73
+stronger,Il faut que je sois plus fort.,يجب أن أكون أقوى.,219,Meaning acceptable for this sample,71,63
+arrived,Ils sont arrivés.,وصلوا.,202,Meaning acceptable for this sample,51,65
+men_here,Les hommes sont ici.,الرجال هنا.,114,Meaning acceptable for this sample,50,100
+abandon,Je ne peux pas l'abandonner.,لا أستطيع الاستسلام.,243,Abandons an action rather than a person,84,60
+what,Qu'est-ce que tu fais ?,ماذا تفعل؟,137,Meaning acceptable for this sample,49,101
+impossible,C'est impossible.,هذا مستحيل.,132,Meaning acceptable for this sample,57,89
+underestimate,Ne sous-estime pas ton adversaire.,لا تقلل من خصمك.,180,Loses the sense of underestimation,85,82
+numbers,"J'en ai vingt et un, mais il m'en faut quatre-vingts.",لدي واحد وعشرون، لكنه يأخذني ثمانين.,242,Need becomes taking,125,165
+shield,Le bouclier a cédé sous le deuxième coup.,الدرع مباع تحت اللقطة الثانية.,199,Shield is sold,118,93
+seal,Ne brise pas le sceau avant l'aube.,لا تقطع الختم قبل الفجر.,201,Meaning acceptable for this sample,98,91
+spell,Le sort a épuisé mes dernières réserves de mana.,استنفدت الإملاء احتياطتي الأخيرة من مانا.,258,Spell becomes dictation,113,125
+parry,Pare son attaque sans reculer.,باريس هجومه دون التراجع.,214,Hallucinated Paris,88,123
+curse,La malédiction s'est retournée contre lui.,تحولت لعنة ضده.,185,Meaning acceptable for this sample,85,81
+archer,L'archère nous couvre depuis le toit.,الرماية تغطينا من السطح.,193,Archer becomes archery,85,89
+avenge,Promets-moi de ne pas chercher à me venger.,أعدني بعدم السعي للانتقام لي.,194,Meaning acceptable for this sample,114,115
+informal,"T'inquiète, j'ai déjà connu pire.",لا تقلق، لقد عرفت بالفعل سوءا.,185,Meaning acceptable for this sample,91,119
+give_up,"Laisse tomber, ça n'en vaut pas la peine.",إسقاط، لا يستحق كل هذا العناء.,263,Drops the imperative idiom,101,133
+surprise,Tu m'as pris de court.,أخذتني قصيرة.,145,Misreads the idiom,61,105
+trouble,On est dans de beaux draps.,نحن في أوراق جميلة.,155,Literal fine sheets,60,65
+beat,Il m'a donné du fil à retordre.,أعطاني وقتا عصيبا.,173,Meaning acceptable for this sample,75,79
+rumor,Elle ne m'a jamais dit qu'il était parti.,لم تخبرني أبدا أنه ذهب.,181,Meaning acceptable for this sample,76,77
+nobody,Personne ne doit savoir qu'on est ici.,لا ينبغي لأحد أن يعرفنا هنا.,181,Changes what is known,75,90
+hardly,Je l'ai à peine entendu respirer.,أنا بالكاد سمعت أنها تتنفس.,213,Masculine becomes feminine,96,74
+yet,Je n'ai pas encore perdu.,أنا لم أفقد بعد.,139,Loses the sense of defeat,57,75
+stop,Arrête !,توقف!,76,Meaning acceptable for this sample,24,932
+again,Encore ?,لا يزال؟,85,Still instead of again,26,124
+ouch,Aïe !,فتح!,64,Pain becomes opening,28,180
+wait,Attends-moi !,انتظرني,154,Meaning acceptable for this sample,53,896
+handoff,Donne-le-lui quand elle se réveillera.,أعطه عندما استيقظت.,168,Changes recipient and who wakes,96,70
+noticed,"La garde nous a vus, mais elle n'a rien dit.",رأى الحرس لنا، لكنها لم تقل أي شيء.,248,Corrupts who saw whom,108,109
+together,Ils comptent sur nous pour tenir la porte.,إنهم يعتمدون علينا لعقد الباب.,216,Uses contract sense of hold,110,84
+slipped,Le sol était gelé et j'ai glissé.,تم تجميد التربة وانزلقا.,238,Subject and number of slipping change,95,97
+rank,Elle a obtenu le rang de chevalière.,حصلت على رتبة فارس.,230,Loses feminine rank,102,89
+bank,Rejoins-moi sur la rive opposée.,انضم إلي على البنك المعاكس.,216,River bank becomes financial bank,85,81
+chain,La chaîne a lâché quand j'ai tiré.,سقطت السلسلة عندما سحبت.,197,Meaning acceptable for this sample,96,95
+run,FUIS AVANT QU'ILS NE TE VOIENT !,يهرب قبل أن يراك!,198,Changes imperative and subjects,68,111
+acro,LES ÉCUREUILS ONT MANGÉ TOUS LES FRUITS.,وقد تناول السناجب جميع الفواكه.,230,Meaning acceptable for this sample,112,103
+california,J'habite en Californie depuis l'été dernier.,أعيش في كاليفورنيا منذ الصيف الماضي.,229,Meaning acceptable for this sample,93,91
+turn,"C'est à toi de jouer, et pas à moi.",الأمر متروك لك للعب، وليس لي.,220,Omits turn-taking,96,83
+soft,"Ne t'en fais pas, je suis là.",لا تقلق، أنا هنا.,164,Meaning acceptable for this sample,65,66
