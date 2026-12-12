@@ -41,7 +41,7 @@ class ORTSessionManager(
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             setIntraOpNumThreads(config.numThreads)
             // Manhwa Lens modification: don't retain the full-frame CPU arena between scans.
-            setCPUArenaAllocator(false)
+            setCPUArenaAllocator(config.reuseArena)
         }
         try {
             val ortEnv = env ?: throw OCRError.ModelLoadFailed("OCR", Exception("Environment not initialized"))

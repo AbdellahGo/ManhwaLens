@@ -21,7 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.abdellahgo.manhwalens.R
+import com.abdellahgo.manhwalens.ocr.PageRecognizer
 
 @Composable
 internal fun LearningSettings(speech: FrenchSpeech, prepareModels: () -> Unit, close: () -> Unit) {
@@ -39,8 +41,15 @@ internal fun LearningSettings(speech: FrenchSpeech, prepareModels: () -> Unit, c
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val ocr by com.abdellahgo.manhwalens.ocr.PageRecognizer.diagnostic.collectAsState()
+                val context = LocalContext.current
+                val ocr by PageRecognizer.diagnostic.collectAsState()
+                var fast by remember { mutableStateOf(PageRecognizer.fastMode(context)) }
+                Text("OCR · " + if (fast) PageRecognizer.FAST else PageRecognizer.PRIMARY)
                 Text(ocr, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    fast = !fast
+                    PageRecognizer.selectFast(context, fast)
+                }) { Text(if (fast) "Use Small for accuracy" else "Use Tiny for speed") }
                 Text(stringResource(R.string.translation_models), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(when (model) {
                     ModelState.CHECKING -> R.string.models_checking

@@ -6,3 +6,4 @@ Microsoft ONNX Runtime Android 1.21.1 (MIT) and OpenCV Android 4.12.0 (Apache-2.
 BubbleClusterer and its tests, ciddwd/overlay-translator contributors (Apache-2.0)
 https://github.com/ciddwd/overlay-translator/tree/64a7aa2c9605c88dd35bdeea42ab5c0f1c18ce5e
 Manhwa Lens adaptation: optional edge predicate to avoid linking unrelated horizontal lettering.
+PP-OCRv6 Tiny detector and recognizer (Apache-2.0), PaddlePaddle on Hugging Face. EngineConfig adapted to control CPU arena reuse.

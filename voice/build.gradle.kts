@@ -24,3 +24,4 @@ dependencies {
     implementation(files("../engine-cache/voice/libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
     implementation(files("../engine-cache/voice/libs/piper-phonemize-1.6.1.aar"))
 }
+apply(from = "../tools/verify-engines.gradle")

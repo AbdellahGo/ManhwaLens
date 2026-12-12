@@ -30,7 +30,7 @@ class CorePipelineTest {
         val input = File(context.filesDir, "ocr-lab/input/full/e06p01.png")
         val report = JSONObject()
         val bitmap = requireNotNull(BitmapFactory.decodeFile(input.path))
-        PageRecognizer(context).use { ocr ->
+        PageRecognizer(context, fixedTiny = false).use { ocr ->
             try {
                 val result = ocr.recognize(bitmap)
                 assertEquals(PageRecognizer.PRIMARY, result.engine)

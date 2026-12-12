@@ -35,13 +35,15 @@ internal class ArabicTranslation(context: Context) : AutoCloseable {
     suspend fun translate(text: String, status: (TranslationPhase) -> Unit): String? {
         if (text.isBlank() || closed) return null
         status(TranslationPhase.WAITING)
+        cached(text)?.let { return it }
+        // Model checks/downloads must never stall OCR.
+        if (!prepareModels(status)) return null
         return lock.withLock {
             if (closed) return@withLock null
             cached(text)?.let {
                 trace("translation cached")
                 return@withLock it
             }
-            if (!prepareModels(status)) return@withLock null
             try {
                 status(TranslationPhase.TRANSLATING)
                 val client = translator ?: Translation.getClient(

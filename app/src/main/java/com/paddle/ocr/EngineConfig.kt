@@ -16,4 +16,6 @@ package com.paddle.ocr
 
 data class EngineConfig(
     val numThreads: Int = 4,
+    // Manhwa Lens modification: allow compact detectors to reuse CPU memory.
+    val reuseArena: Boolean = false,
 )

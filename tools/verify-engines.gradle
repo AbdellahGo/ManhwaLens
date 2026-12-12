@@ -1,0 +1,22 @@
+// The APK carries offline assets. Do not silently build a fallback-only package.
+def speech = project.name == "voice"
+def root = rootProject.file("engine-cache")
+def manifest = rootProject.file("tools/engines.sha256")
+def artifacts = manifest.readLines().findAll { it.split(" ")[1].startsWith("voice/") == speech }
+def verify = tasks.register("verifyOfflineAssets") {
+    inputs.file(manifest)
+    inputs.files(artifacts.collect { new File(root, it.split(" ")[1]) })
+    doLast {
+        artifacts.each { entry ->
+            def (expected, path) = entry.split(" ")
+            def file = new File(root, path)
+            def script = speech ? "prepare-voice" : "prepare-ocr"
+            if (!file.isFile()) throw new GradleException("Missing $path. Run tools/${script}.ps1.")
+            def hash = java.security.MessageDigest.getInstance("SHA-256")
+            file.eachByte(65536) { bytes, size -> hash.update(bytes, 0, size) }
+            if (hash.digest().encodeHex().toString() != expected)
+                throw new GradleException("Unexpected digest for $path. Run tools/${script}.ps1.")
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(verify) }

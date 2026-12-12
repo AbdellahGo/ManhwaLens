@@ -30,7 +30,7 @@ fun groupDialogues(result: OcrResult): List<Dialogue> {
 
     // Paddle supplies independent lines. Use the Android comic clusterer on those exact boxes.
     // The fallback recognizer still supplies block membership, so keep its block-aware path.
-    if (result.engine == PageRecognizer.PRIMARY) {
+    if (result.engine.startsWith("PP-OCRv6")) {
         val rectangles = located.map { (_, b) -> BubbleClusterer.IntRect(b.left, b.top, b.right, b.bottom) }
         val median = rectangles.map { it.height }.sorted().getOrNull(rectangles.size / 2) ?: 0
         val clusters = BubbleClusterer.cluster(rectangles, result.imageWidth, result.imageHeight, gap = median / 3) { a, b ->

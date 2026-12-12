@@ -128,7 +128,8 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         }
         engineId = requested ?: client.defaultEngine
         eligible = client.voices.orEmpty()
-            .filter { it.locale.language == Locale.FRENCH.language && !it.isNetworkConnectionRequired &&
+            .filter { (requested != SIWIS || it.name == SIWIS_VOICE) &&
+                it.locale.language == Locale.FRENCH.language && !it.isNetworkConnectionRequired &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
             .sortedWith(compareByDescending<Voice> { it.locale.country == Locale.FRANCE.country }
                 .thenByDescending { it.quality }.thenBy { it.latency })

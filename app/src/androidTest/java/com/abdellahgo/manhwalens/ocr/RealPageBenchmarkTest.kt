@@ -21,14 +21,18 @@ class RealPageBenchmarkTest {
     fun recognizeLocalPages() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("realPageBenchmark") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val directory = File(context.filesDir, "ocr-lab")
+        val args = InstrumentationRegistry.getArguments()
+        val directory = File(context.filesDir, if (args.getString("held") == "true") "held" else "ocr-lab")
         val images = File(directory, "input").walkTopDown()
             .filter { it.isFile && it.extension in setOf("png", "jpg") }
             .sortedWith(compareBy<File> { it.parentFile?.name != "full" }.thenBy { it.path }).toList()
         assertTrue("No local benchmark images", images.isNotEmpty())
         val production = InstrumentationRegistry.getArguments().getString("engine") == "production"
         val outputName = if (production) "production" else "mlkit"
-        val page = PageRecognizer(context)
+        val tiny = args.getString("tiny") == "true"
+        val side = args.getString("side")?.toInt() ?: if (tiny) 1600 else 2400
+        require(side in 960..2400)
+        val page = PageRecognizer(context, side, tiny)
         val latin = LatinTextRecognizer()
         val sampler = if (production) kotlin.concurrent.thread(isDaemon = true) {
             File(directory, "pss.txt").printWriter().use { out ->
@@ -48,7 +52,7 @@ class RealPageBenchmarkTest {
                     try {
                         if (production && file.parentFile?.name != "full") continue
                         val result = if (production) page.recognize(bitmap) else latin.recognize(bitmap)
-                        if (production) check(result.engine == PageRecognizer.PRIMARY)
+                        if (production) check(result.engine == page.modelName)
                         val groups = classifyDialogues(groupDialogues(result), bitmap.width, bitmap.height,
                             pixel = bitmap::getPixel)
                         val entry = JSONObject().put("file", file.relativeTo(File(directory, "input")).invariantSeparatorsPath)
