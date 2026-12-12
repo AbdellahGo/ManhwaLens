@@ -1,0 +1,8 @@
+PaddlePaddle Authors, PaddleOCR Android SDK, Apache-2.0
+https://github.com/PaddlePaddle/PaddleOCR/tree/5cf92330404ea5860077b488557bdce2268e980e/deploy/ppocr-android/ppocr-sdk
+Modified ORTSessionManager to disable CPU arena retention.
+PP-OCRv6 Small detector and recognizer (Apache-2.0), PaddlePaddle on Hugging Face.
+Microsoft ONNX Runtime Android 1.21.1 (MIT) and OpenCV Android 4.12.0 (Apache-2.0).
+BubbleClusterer and its tests, ciddwd/overlay-translator contributors (Apache-2.0)
+https://github.com/ciddwd/overlay-translator/tree/64a7aa2c9605c88dd35bdeea42ab5c0f1c18ce5e
+Manhwa Lens adaptation: optional edge predicate to avoid linking unrelated horizontal lettering.

@@ -30,6 +30,17 @@ class RealPageBenchmarkTest {
         val outputName = if (production) "production" else "mlkit"
         val page = PageRecognizer(context)
         val latin = LatinTextRecognizer()
+        val sampler = if (production) kotlin.concurrent.thread(isDaemon = true) {
+            File(directory, "pss.txt").printWriter().use { out ->
+                try {
+                    while (!Thread.currentThread().isInterrupted) {
+                        out.println(Debug.getPss())
+                        out.flush()
+                        Thread.sleep(100)
+                    }
+                } catch (_: InterruptedException) { /* finished */ }
+            }
+        } else null
         try {
             File(directory, "$outputName.jsonl").bufferedWriter().use { output ->
                 for (file in images) {
@@ -61,6 +72,7 @@ class RealPageBenchmarkTest {
                 }
             }
         } finally {
+            sampler?.interrupt()
             page.close()
             latin.close()
         }

@@ -10,12 +10,12 @@ private val address = Regex(
     """^(?:(?:[\p{P}\p{S}]{1,4}|\d{1,3}[%\p{L}]?|\p{L})\s+){0,4}(?:https?://)?(?:[\p{L}\d-]+\.)+(?:fr|com|net|org|io|co|eu|be|ch|ca|info|me|app|tv|to)(?:[/?:#][^\s]*)?(?:\s+[\p{L}\d]{1,2})?$""",
     RegexOption.IGNORE_CASE,
 )
+private val numericHost = Regex("""^(?:https?://)?(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?/\S*$""")
 private val chapter = Regex(
     """^(?:[\p{L}]\s+)?(?:[ée]p(?:isode)?|chap(?:itre|ter)?|ch)[.\s:#-]*\d{1,5}(?:\s*/\s*\d{1,5})?$""",
     RegexOption.IGNORE_CASE,
 )
 private val navigation = Regex("""^[#<>‹›«»←→]?\s*\d{1,5}(?:\s*/\s*\d{1,5})?\s*[<>‹›«»←→]?$""")
-private val control = Regex("""^(?:menu|search|rechercher|accueil|pr[ée]c[ée]dent|suivant|previous|next|chapitres)$""", RegexOption.IGNORE_CASE)
 private val episodeControl = Regex(
     """^[<>‹›←→«»\s]*(?:(?:[ée]pisode|chapitre)\s+(?:pr[ée]c[ée]dent|suivant)|(?:prochain|dernier)\s+[ée]pisode|(?:liste\s+des?|tous\s+les|voir\s+les)\s+[ée]pisodes|(?:previous|next)\s+(?:episode|chapter))[<>‹›←→«»\s]*$""",
     RegexOption.IGNORE_CASE,
@@ -38,14 +38,17 @@ internal fun classifyDialogues(
             it.right > 0 && it.bottom > 0 }
     }
     val texts = groups.map { it.text.trim().trimEnd('…') }
-    val addresses = texts.map { address.matches(it.replace(addressSpacing, "$1")) }
+    val addresses = texts.map {
+        val compact = it.replace(addressSpacing, "$1")
+        address.matches(compact) || numericHost.matches(compact)
+    }
     val chapters = texts.map(chapter::matches)
     val labelRows = valid.mapIndexedNotNull { i, bounds ->
         bounds?.top?.takeIf { addresses[i] || chapters[i] }
     }
     val bars = if (pixel == null) emptyList() else valid.mapIndexedNotNull { i, bounds ->
         bounds?.takeIf { addresses[i] }
-            ?.let { toolbarRows(it, width, height, maxOf(reference, it.height), pixel) }
+            ?.let { toolbarRows(it, width, height, it.height, pixel, numericHost.matches(texts[i])) }
     }
 
     return groups.mapIndexed { i, group ->
@@ -54,24 +57,23 @@ internal fun classifyDialogues(
         val kind = when {
             bounds == null -> TextKind.DIALOGUE
             readingArea != null && !bounds.intersects(readingArea) -> TextKind.SECONDARY
+            bars.any { (bounds.top + bounds.bottom) / 2 in it } -> TextKind.SECONDARY
             group.lines.size > 1 || text.none { it.isLetterOrDigit() } -> TextKind.DIALOGUE
             else -> {
                 val edge = minOf(bounds.top, height - bounds.bottom) <= reference * 3
                 val small = bounds.height < reference * 0.81
-                val inToolbar = bars.any { bounds.top >= it.first && bounds.bottom - 1 <= it.last }
                 val flat = pixel != null && flatMargins(bounds, width, height, pixel)
                 val confidence = group.lines.single().confidence?.takeIf { it in 0f..1f }
                 val upperCase = text.any(Char::isLetter) && text.none(Char::isLowerCase)
                 when {
-                    addresses[i] && (inToolbar || edge || (flat && (small || upperCase || '/' in text))) ->
+                    addresses[i] && (edge || (flat && (small || upperCase || '/' in text))) ->
                         TextKind.SECONDARY
                     flat && small && upperCase && domainWatermark.matches(text.replace(addressSpacing, "$1")) ->
                         TextKind.SECONDARY
-                    chapters[i] && (inToolbar || flat && (small || edge)) -> TextKind.SECONDARY
-                    navigation.matches(text) && (inToolbar || flat && edge &&
+                    chapters[i] && (flat && (small || edge)) -> TextKind.SECONDARY
+                    navigation.matches(text) && (flat && edge &&
                         small || flat && labelRows.any { abs(bounds.top - it) <= reference }) ->
                         TextKind.SECONDARY
-                    control.matches(text) && inToolbar -> TextKind.SECONDARY
                     episodeControl.matches(text) && flat -> TextKind.SECONDARY
                     text.length <= 2 && small && confidence != null && confidence < 0.72f &&
                         (edge || confidence < 0.48f) -> TextKind.UNCERTAIN
@@ -92,11 +94,11 @@ private fun PixelBounds.intersects(other: PixelBounds) =
  * edge-connected, near-solid UI band ending at a change across the outer columns.
  */
 private fun toolbarRows(
-    anchor: PixelBounds, width: Int, height: Int, glyph: Int, pixel: (Int, Int) -> Int,
+    anchor: PixelBounds, width: Int, height: Int, glyph: Int, pixel: (Int, Int) -> Int, numericUrl: Boolean,
 ): IntRange? {
     val fromTop = anchor.top <= height - anchor.bottom
     val edgeDistance = if (fromTop) anchor.top else height - anchor.bottom
-    if (edgeDistance > glyph * 3 || !flatMargins(anchor, width, height, pixel)) return null
+    if (edgeDistance > glyph * 5 || (!numericUrl && !flatMargins(anchor, width, height, pixel))) return null
     val center = (anchor.top + anchor.bottom).div(2).coerceIn(0, height - 1)
     val inner = if (fromTop) anchor.bottom else anchor.top - 1
     val direction = if (fromTop) 1 else -1

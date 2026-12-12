@@ -1,9 +1,11 @@
 package com.abdellahgo.manhwalens.ocr
 
+import com.gameocr.app.ocr.BubbleClusterer
 import kotlin.math.abs
 
 data class Dialogue(val lines: List<OcrLine>, val bounds: PixelBounds?) {
-    val text: String get() = lines.joinToString("\n") { it.text }
+    val rawText: String get() = lines.joinToString("\n") { it.text }
+    val text: String get() = rawText
 }
 
 /** Links plausible consecutive lines and leaves a line alone when its neighbors are ambiguous. */
@@ -24,6 +26,25 @@ fun groupDialogues(result: OcrResult): List<Dialogue> {
     }
     if (located.isEmpty() && unlocated.isEmpty() && result.text.isNotBlank()) {
         return listOf(Dialogue(listOf(OcrLine(result.text, null)), null))
+    }
+
+    // Paddle supplies independent lines. Use the Android comic clusterer on those exact boxes.
+    // The fallback recognizer still supplies block membership, so keep its block-aware path.
+    if (result.engine == PageRecognizer.PRIMARY) {
+        val rectangles = located.map { (_, b) -> BubbleClusterer.IntRect(b.left, b.top, b.right, b.bottom) }
+        val median = rectangles.map { it.height }.sorted().getOrNull(rectangles.size / 2) ?: 0
+        val clusters = BubbleClusterer.cluster(rectangles, result.imageWidth, result.imageHeight, gap = median / 3) { a, b ->
+            // Reject lateral bridges and large font changes in stacked Latin lines.
+            val overlap = minOf(a.right, b.right) - maxOf(a.left, b.left)
+            overlap * 2 >= minOf(a.width, b.width) &&
+                maxOf(a.height, b.height) * 3 <= minOf(a.height, b.height) * 4 &&
+                minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) < minOf(a.height, b.height) / 2
+        }
+        return readingOrder(clusters.map { bubble ->
+            val box = bubble.contentRect
+            val lines = bubble.memberIndices.map { located[it] }.sortedBy { it.bounds.top }
+            Dialogue(lines.map { it.line }, PixelBounds(box.left, box.top, box.right, box.bottom))
+        }) + unlocated
     }
 
     located.sortBy { it.bounds.top }
