@@ -186,13 +186,13 @@ internal class ScannerWindows(
             this.text = linked
             movementMethod = LinkMovementMethod.getInstance()
         })
-        val output = translationRow(text)
+        val output = study.forTranslation(::translationRow)
         card.addView(output.first)
         val translateButton = icon(R.drawable.ic_study_translate, R.string.translate_dialogue) {}
         translateButton.setOnClickListener { output.second(translateButton) }
         card.addView(LinearLayout(windowContext).apply {
             addView(translateButton)
-            addView(icon(R.drawable.ic_study_speak, R.string.speak_dialogue) { speech.speak(study.text) })
+            addView(icon(R.drawable.ic_study_speak, R.string.speak_dialogue) { study.speak(speech::speak) })
             addView(icon(R.drawable.ic_study_edit, R.string.edit_dialogue) { showEditor(study, refresh) })
             addView(icon(R.drawable.ic_study_copy, R.string.copy_dialogue) { copy(study.text) })
         })

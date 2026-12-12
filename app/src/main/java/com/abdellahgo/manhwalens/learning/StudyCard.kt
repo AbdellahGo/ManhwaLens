@@ -1,17 +1,23 @@
 package com.abdellahgo.manhwalens.learning
 
+import com.abdellahgo.manhwalens.ocr.reconstructDialogue
+
 internal class StudyCard(val original: String) {
-    var text = original
+    val reconstructed = reconstructDialogue(original)
+    var text = reconstructed
         private set
 
-    val edited: Boolean get() = text != original
+    val edited: Boolean get() = text != reconstructed
+
+    fun <T> forTranslation(request: (String) -> T): T = request(text)
+    fun speak(request: (String) -> Unit) = request(text)
 
     fun save(correction: String) {
         if (correction.isNotBlank()) text = correction
     }
 
     fun restore() {
-        text = original
+        text = reconstructed
     }
 }
 

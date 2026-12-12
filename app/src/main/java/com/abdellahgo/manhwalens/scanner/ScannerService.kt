@@ -402,7 +402,7 @@ class ScannerService : Service() {
         val fullFrame: Boolean,
         val comparisonCrop: Bitmap?,
         val enhanced: OcrResult? = null,
-        val studyCards: List<StudyCard> = groups.map { StudyCard(it.dialogue.text) },
+        val studyCards: List<StudyCard> = groups.map { StudyCard(it.dialogue.rawText) },
     )
 
     private data class FrameGeometry(
