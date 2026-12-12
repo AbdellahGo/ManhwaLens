@@ -15,13 +15,86 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Binder
+import android.util.LruCache
+import java.io.ByteArrayOutputStream
+
+private data class Key(val text: String, val rate: Int, val voice: String, val version: String = "3aa81dc9")
+private data class Clip(val pcm: ByteArray, val created: Long)
+private const val MAX_CLIP = 512 * 1024
+private val cache = object : LruCache<Key, Clip>(3 * 1024 * 1024) {
+    override fun sizeOf(key: Key, value: Clip) = value.pcm.size + key.text.length * 2
+}
+private val lock = Any()
+private val timer = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
+private var idle: ScheduledFuture<*>? = null
+private var synth: OfflineTts? = null
+@Volatile private var owner: ReadingService? = null
+
+private fun Context.load(): OfflineTts {
+        piperPhonemizeInitialize(applicationContext)
+        val vits = OfflineTtsVitsModelConfig(model = "fr_FR-siwis-medium.onnx", tokens = "tokens.txt")
+        val model = OfflineTtsModelConfig(vits = vits, numThreads = 2)
+        return OfflineTts(assets, OfflineTtsConfig(model = model))
+    }
+
+
+private fun release() {
+    cache.evictAll()
+    if (synth == null) return
+    synth?.release()
+    synth = null
+    Log.i("Siwis", "model and cache released")
+}
+
+private fun Service.trim(level: Int) {
+    if (level !in 10..15 && level < 40) return
+    val info = android.app.ActivityManager.MemoryInfo()
+    getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+    val unload = level == 15 || info.lowMemory || owner == null
+    Log.i("Siwis","trim=$level low=${info.lowMemory} unload=$unload")
+    timer.execute { synchronized(lock) {
+        if (unload && (level == 15 || info.lowMemory || owner == null)) release()
+        else if (level == 10) cache.evictAll()
+    } }
+}
+
+// An explicit signature-protected binding keeps the model warm independently of Activity lifetime.
+class ReadingService : Service() {
+    override fun onBind(intent: Intent): Binder {
+        owner = this
+        val activated = intent.getLongExtra("activated",SystemClock.elapsedRealtime())
+        timer.execute {
+            synchronized(lock) {
+                if (owner !== this) return@synchronized
+                idle?.cancel(false)
+                val start = SystemClock.elapsedRealtime()
+                try {
+                    if (synth == null) synth = load()
+                    check(checkNotNull(synth).sampleRate() > 0)
+                    val now = SystemClock.elapsedRealtime()
+                    Log.i("Siwis", "nativeReady init="+(now-start)+" activation="+(now-activated))
+                } catch (_: Exception) { Log.w("Siwis","Preload unavailable") }
+                catch (_: LinkageError) { Log.w("Siwis","Runtime unavailable") }
+            }
+        }
+        return Binder()
+    }
+
+    override fun onTrimMemory(level: Int) = trim(level)
+    override fun onDestroy() {
+        if (owner === this) owner = null
+        timer.execute { synchronized(lock) { if (owner == null) release() } }
+        super.onDestroy()
+    }
+}
+
 class SiwisService : TextToSpeechService() {
-    private val lock = Any()
-    private val timer = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
-    private var idle: ScheduledFuture<*>? = null
-    private var synth: OfflineTts? = null
     @Volatile private var stopped = false
-    private var closed = false
+    @Volatile private var closed = false
 
     private val french = Voice("fr-FR-siwis-medium", java.util.Locale.FRANCE,
         Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet())
@@ -44,13 +117,6 @@ class SiwisService : TextToSpeechService() {
 
     override fun onStop() { stopped = true }
 
-    private fun load(): OfflineTts {
-        piperPhonemizeInitialize(applicationContext)
-        val vits = OfflineTtsVitsModelConfig(model = "fr_FR-siwis-medium.onnx", tokens = "tokens.txt")
-        val model = OfflineTtsModelConfig(vits = vits, numThreads = 2)
-        return OfflineTts(assets, OfflineTtsConfig(model = model))
-    }
-
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
         synchronized(lock) {
             if (closed) return
@@ -61,7 +127,24 @@ class SiwisService : TextToSpeechService() {
                 val engine = synth ?: load().also { synth = it }
                 val ready = SystemClock.elapsedRealtime()
                 if (stopped) return
-                val result = checkNotNull(piperPhonemizeText(request.charSequenceText.toString(), "fr"))
+                val key = Key(request.charSequenceText.toString(), request.speechRate, french.name)
+                val cached = if (owner != null) cache.get(key) else null
+                if (cached != null && ready - cached.created < 180_000) {
+                    check(callback.start(engine.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1) == TextToSpeech.SUCCESS)
+                    var offset = 0
+                    while (!stopped && offset < cached.pcm.size) {
+                        val size = minOf(callback.maxBufferSize, cached.pcm.size - offset)
+                        check(callback.audioAvailable(cached.pcm, offset, size) == TextToSpeech.SUCCESS)
+                        offset += size
+                    }
+                    if (!stopped) {
+                        callback.done()
+                        Log.i("Siwis","hit firstPCM="+(ready-start)+" samples="+offset/2)
+                    }
+                    return
+                }
+                var capture = if (owner != null) ByteArrayOutputStream() else null
+                val result = checkNotNull(piperPhonemizeText(key.text, "fr"))
                 val phones = try {
                     Array(result.numSentences) { result.getPhonemes(it) }
                 } finally {
@@ -85,13 +168,19 @@ class SiwisService : TextToSpeechService() {
                             buffer.putShort((samples[cursor++].coerceIn(-1f, 1f) * 32767).toInt().toShort())
                         }
                         failed = callback.audioAvailable(buffer.array(), 0, buffer.position()) != TextToSpeech.SUCCESS
+                        capture?.let {
+                            if (it.size() + buffer.position() <= MAX_CLIP) it.write(buffer.array(),0,buffer.position())
+                            else capture = null
+                        }
                     }
                     count += cursor
                     if (stopped || failed) 0 else 1
                 }
                 if (!stopped) {
                     check(!failed && count > 0)
-                    callback.done()
+                    if (callback.done() == TextToSpeech.SUCCESS && !stopped && owner != null) {
+                        capture?.let { cache.put(key,Clip(it.toByteArray(), SystemClock.elapsedRealtime())) }
+                    }
                     Log.i("Siwis", "init=${ready-start} firstPCM=$first total=${SystemClock.elapsedRealtime()-start} samples=$count")
                 }
             } catch (failure: Exception) {
@@ -100,26 +189,18 @@ class SiwisService : TextToSpeechService() {
             } catch (_: LinkageError) {
                 if (!stopped) callback.error()
             } finally {
-                if (!closed) idle = timer.schedule({ synchronized(lock) { release() } }, 30, TimeUnit.SECONDS)
+                if (!closed && owner == null) idle = timer.schedule({
+                    synchronized(lock) { if (owner == null) release() }
+                }, 30, TimeUnit.SECONDS)
             }
         }
     }
 
-    private fun release() {
-        synth?.release()
-        synth = null
-    }
-
+    override fun onTrimMemory(level: Int) = trim(level)
     override fun onDestroy() {
         stopped = true
+        closed = true
         super.onDestroy()
-        timer.execute {
-            synchronized(lock) {
-                closed = true
-                idle?.cancel(false)
-                release()
-            }
-        }
-        timer.shutdown()
+        timer.execute { synchronized(lock) { if (owner == null) release() } }
     }
 }

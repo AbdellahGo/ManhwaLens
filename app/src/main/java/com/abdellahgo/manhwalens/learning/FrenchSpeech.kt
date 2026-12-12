@@ -1,6 +1,11 @@
 package com.abdellahgo.manhwalens.learning
 
 import android.content.Context
+import android.content.Intent
+import android.content.ComponentName
+import android.content.ServiceConnection
+import android.os.IBinder
+import android.os.SystemClock
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
@@ -50,6 +55,24 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     var rate: SpeechRate = SpeechRate.stored(settings.getString("rate", null))
         private set
 
+    enum class Playback { IDLE, PREPARING, PLAYING }
+    val playback = MutableStateFlow(Playback.IDLE)
+    private var tapped = 0L
+    private var bound = false
+    private val session = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, service: IBinder) = Unit
+        override fun onServiceDisconnected(name: ComponentName) = Unit
+    }
+
+    fun prepareSession(activated: Long) {
+        if (closed) return
+        if (!bound && companionAvailable()) {
+            val intent = Intent().setClassName(SIWIS, "$SIWIS.ReadingService").putExtra("activated",activated)
+            bound = runCatching { context.bindService(intent,session,Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+        }
+        loadVoices()
+    }
+
     fun cycleRate() {
         rate = rate.next()
         settings.edit().putString("rate", rate.name).apply()
@@ -62,7 +85,9 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
             show(R.string.speech_too_long)
             return
         }
+        tapped = SystemClock.elapsedRealtime()
         refreshEngine()
+        playback.value = Playback.PREPARING
         if (voice != null) {
             play(text)
             return
@@ -146,8 +171,16 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         trace("speech ready engine=$engineId voice=${selected.name} locale=${selected.locale.toLanguageTag()} " +
             "quality=${selected.quality} offline=true")
         client.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String) = trace("speech started")
-            override fun onDone(id: String) { handler.post { if (utterance == id) utterance = null }; trace("speech done") }
+            override fun onStart(id: String) {
+                val now = SystemClock.elapsedRealtime()
+                handler.post {
+                    if (utterance == id) {
+                        playback.value = Playback.PLAYING
+                        trace("playbackCallbackMs="+(now-tapped))
+                    }
+                }
+            }
+            override fun onDone(id: String) { handler.post { if (utterance == id) { utterance = null; playback.value = Playback.IDLE } }; trace("speech done") }
             @Deprecated("Required by Android's listener")
             override fun onError(id: String) { handler.post { playbackFailed(id) } }
             override fun onError(id: String, code: Int) { handler.post { playbackFailed(id) } }
@@ -161,12 +194,14 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         val client = engine ?: return
         savedVoice()?.takeIf { it != voice }?.let {
             if (!applyVoice(client, it)) {
+                playback.value = Playback.IDLE
                 show(R.string.speech_error)
                 return
             }
         }
         val current = client.voice
         if (current?.locale?.language != Locale.FRENCH.language || current.isNetworkConnectionRequired) {
+            playback.value = Playback.IDLE
             show(R.string.speech_no_french_voice)
             return
         }
@@ -195,6 +230,7 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     private fun playbackFailed(id: String) {
         if (closed || utterance != id) return
         utterance = null
+        playback.value = Playback.IDLE
         trace("speech playback error")
         show(R.string.speech_error)
     }
@@ -202,6 +238,7 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     fun stop() {
         pending = null
         utterance = null
+        playback.value = Playback.IDLE
         engine?.stop()
         trace("speech stopped")
     }
@@ -218,6 +255,7 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
             loadVoices()
             return
         }
+        playback.value = Playback.IDLE
         pending = null
         engine?.shutdown()
         engine = null
@@ -243,6 +281,7 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     override fun close() {
         closed = true
         stop()
+        if (bound) { context.unbindService(session); bound = false }
         engine?.shutdown()
         engine = null
         voice = null

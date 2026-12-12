@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="org.siwis.local.READING" android:protectionLevel="signature" />
     <application android:allowBackup="false" android:label="SIWIS French Offline">
+        <service android:name=".ReadingService" android:permission="org.siwis.local.READING" android:exported="true" />
         <service android:name=".SiwisService" android:exported="true" android:label="SIWIS French Offline">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
