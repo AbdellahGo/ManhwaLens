@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private lateinit var model: OcrViewModel
     private val speech by lazy { FrenchSpeech(this) }
+    private var advanced by mutableStateOf(false)
     private var canShowOverlay by mutableStateOf(false)
     private val pickImage = registerForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) model.importImage(uri)
@@ -39,12 +40,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        advanced = intent.getBooleanExtra("learning",false)
         model = ViewModelProvider(this)[OcrViewModel::class.java]
         setContent {
             val scannerEnabled by ScannerService.enabled.collectAsState()
             OcrScreen(
                 model.state,
+                advanced = advanced,
+                leaveAdvanced = {
+                    advanced = false
+                    intent.removeExtra("learning")
+                    moveTaskToBack(true)
+                },
                 canShowOverlay = canShowOverlay,
                 scannerEnabled = scannerEnabled,
                 toggleScanner = { toggleScanner(scannerEnabled) },
@@ -59,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        advanced = intent.getBooleanExtra("learning",false)
         importShare(intent)
     }
 
@@ -68,6 +77,13 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { TranslationModels.refresh() }
         if (!canShowOverlay && ScannerService.enabled.value) {
             stopService(Intent(this, ScannerService::class.java))
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && ScannerService.enabled.value) {
+            runCatching { startService(Intent(this,ScannerService::class.java).setAction(ScannerService.ACTION_RETURN)) }
         }
     }
 

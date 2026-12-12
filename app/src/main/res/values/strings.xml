@@ -18,12 +18,11 @@
     <string name="enable_scanner">Enable scanner</string>
     <string name="stop_scanner">Stop scanner</string>
     <string name="grant_overlay">Allow floating button</string>
-    <string name="scanner_enabled_hint">Open a reading app and tap Scan. Android will ask what to share. You can still choose an image.</string>
+    <string name="scanner_enabled_hint">Tap the floating lens to scan a page or select an area. Drag it to move.</string>
     <string name="scanner_start_failed">The floating scanner could not start.</string>
     <string name="scanner_channel">Floating scanner</string>
     <string name="scanner_waiting">Floating Scan is ready.</string>
     <string name="scanner_session_active">Screen sharing is active for on-demand scans.</string>
-    <string name="scan">Scan</string>
     <string name="scanning_dialogue">Recognizing dialogue…</string>
     <string name="capture_denied">Screen sharing was canceled. Tap Rescan to try again, or import an image in Manhwa Lens.</string>
     <string name="capture_unavailable">No screen image was available. Try again, or import or share an accessible image in Manhwa Lens.</string>
@@ -36,7 +35,7 @@
     <string name="close_panel">Close</string>
     <string name="rescan">Rescan</string>
     <string name="select_region">Select region</string>
-    <string name="region_hint">Drag over a bubble to scan it, or save a reading area for this session.</string>
+    <string name="region_hint">Drag to select · Check to scan once · Save to reuse</string>
     <string name="scan_region">Scan region</string>
     <string name="back_to_results">Results</string>
     <string name="source_dimensions">Original image %1$d × %2$d px</string>
@@ -93,4 +92,13 @@
     <string name="speech_choose_voice">Choose voice</string>
     <string name="speech_preview_text" translatable="false">Les hommes sont ici. Je suis prêt.</string>
     <string name="reading_area_rotated">Rescan after changing the screen layout to set a reading area.</string>
+    <string name="open_tools">Reading tools</string>
+    <string name="collapse">Collapse</string>
+    <string name="scan_all">Scan all</string>
+    <string name="scan_saved">Scan saved area</string>
+    <string name="quick_settings">Quick settings</string>
+    <string name="advanced_settings">Advanced settings</string>
+    <string name="details">Scan details</string>
+    <string name="reading_back">Back</string>
+    <string name="reset_selection">Reset selection</string>
 </resources>

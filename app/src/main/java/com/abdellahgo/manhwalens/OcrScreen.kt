@@ -1,5 +1,7 @@
 package com.abdellahgo.manhwalens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +18,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +52,8 @@ import com.abdellahgo.manhwalens.ocr.PixelBounds
 @Composable
 internal fun OcrScreen(
     state: OcrScreenState,
+    advanced: Boolean,
+    leaveAdvanced: () -> Unit,
     canShowOverlay: Boolean,
     scannerEnabled: Boolean,
     toggleScanner: () -> Unit,
@@ -54,36 +62,76 @@ internal fun OcrScreen(
     prepareModels: () -> Unit,
 ) {
     var showLearningSettings by rememberSaveable { mutableStateOf(false) }
-    MaterialTheme {
+    val mint = Color(0xFFA8D7CE)
+    val slate = Color(0xFF151D26)
+    val surface = Color(0xFF232E39)
+    val ink = Color(0xFFEDF2F5)
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = slate, surface = slate, surfaceContainer = surface, surfaceContainerHigh = surface,
+        surfaceVariant = surface, primary = mint, onPrimary = slate, secondary = mint,
+        onSurface = ink, onBackground = ink, onSurfaceVariant = Color(0xFF9BAAB8),
+        outline = Color(0xFF394650),error = Color(0xFFEF8C8C)
+    )) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp),
+                modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp)
+                    .then(if (state == OcrScreenState.Ready) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    stringResource(R.string.app_name),
-                    modifier = Modifier.padding(top = 12.dp).semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                )
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp),verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.app_name), Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium)
+                    if (state != OcrScreenState.Ready) IconButton(onClick = { showLearningSettings = true }) {
+                        Icon(painterResource(R.drawable.ic_settings),stringResource(R.string.learning_settings),tint = mint)
+                    }
+                }
                 val scannerLabel = when {
                     scannerEnabled -> R.string.stop_scanner
                     canShowOverlay -> R.string.enable_scanner
                     else -> R.string.grant_overlay
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = toggleScanner) { Text(stringResource(scannerLabel)) }
-                    Button(onClick = chooseImage, enabled = state != OcrScreenState.Processing) {
-                        Text(stringResource(R.string.choose_image))
-                    }
-                    Button(onClick = { showLearningSettings = true }) {
-                        Text(stringResource(R.string.learning_settings))
+                Surface(color = surface,contentColor = ink,shape = RoundedCornerShape(22.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Floating scanner",style = MaterialTheme.typography.titleLarge)
+                            Text(when {
+                                scannerEnabled -> "Ready to read"
+                                !canShowOverlay -> "Overlay permission required"
+                                else -> "Off"
+                            },color = mint)
+                        }
+                        Surface(onClick = toggleScanner,color = if (scannerEnabled) slate else Color(0xFF237B70),
+                            shape = RoundedCornerShape(18.dp),modifier = Modifier.size(58.dp)) {
+                            Icon(painterResource(if (scannerEnabled) R.drawable.ic_stop_circle else R.drawable.ic_center_focus_strong),
+                                stringResource(scannerLabel),Modifier.padding(14.dp),
+                                tint = if (scannerEnabled) MaterialTheme.colorScheme.error else ink)
+                        }
                     }
                 }
-
+                @Composable fun option(icon: Int, label: Int, subtitle: String, onClick: () -> Unit) {
+                    Surface(onClick = onClick,color = surface,contentColor = ink,shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(painterResource(icon),null,tint = mint)
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(label),style = MaterialTheme.typography.titleMedium)
+                                Text(subtitle,style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(painterResource(R.drawable.ic_chevron_right),null,tint = mint)
+                        }
+                    }
+                }
+                if (state == OcrScreenState.Ready) {
+                    option(R.drawable.ic_tune,R.string.learning_settings,"Engines, speech and API Management") { showLearningSettings = true }
+                    option(R.drawable.ic_image,R.string.choose_image,"Recognize an image on this device",chooseImage)
+                } else IconButton(onClick = chooseImage,enabled = state != OcrScreenState.Processing) {
+                    Icon(painterResource(R.drawable.ic_image),stringResource(R.string.choose_image))
+                }
                 when (state) {
-                    OcrScreenState.Ready -> Text(stringResource(
-                        if (scannerEnabled) R.string.scanner_enabled_hint else R.string.import_hint
-                    ))
+                    OcrScreenState.Ready -> if (scannerEnabled) Text(stringResource(R.string.scanner_enabled_hint),
+                        style = MaterialTheme.typography.bodyMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else Text("Shared images are recognized locally.",style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OcrScreenState.Processing -> Text(stringResource(R.string.processing))
                     is OcrScreenState.Error -> Text(
                         stringResource(state.message),
@@ -93,8 +141,8 @@ internal fun OcrScreen(
                 }
             }
         }
-        if (showLearningSettings) {
-            LearningSettings(speech, prepareModels) { showLearningSettings = false }
+        if (advanced || showLearningSettings) {
+            LearningSettings(speech, prepareModels) { showLearningSettings = false; if (advanced) leaveAdvanced() }
         }
     }
 }
@@ -222,7 +270,7 @@ private fun ImagePreview(scan: OcrScreenState.Result) {
             val stroke = Stroke(width = 2.dp.toPx())
             for (bounds in boxes) {
                 drawRect(
-                    color = Color(0xFF078248),
+                    color = Color(0xFFA8D7CE),
                     topLeft = Offset(left + bounds.left * scale, top + bounds.top * scale),
                     size = Size((bounds.right - bounds.left) * scale, (bounds.bottom - bounds.top) * scale),
                     style = stroke,

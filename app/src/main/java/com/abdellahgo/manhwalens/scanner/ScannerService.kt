@@ -60,7 +60,8 @@ class ScannerService : Service() {
     private var scan: Job? = null
     private var consentRequest: Long? = null
     private var consentTimeout: Job? = null
-    private var lastFrame: Bitmap? = null
+    private var mode = ScanMode.ALL
+    private var picking = false
     private var lastResult: ScanResult? = null
     private var frameGeometry: FrameGeometry? = null
     private var readingArea: PixelBounds? = null
@@ -72,10 +73,15 @@ class ScannerService : Service() {
         super.onCreate()
         speech = FrenchSpeech(this)
         windows = ScannerWindows(
-            this, ::requestScan, ::dismiss, { stopSelf() }, speech,
+            this, ::requestScan, { readingArea != null }, { if (lastResult != null) ::renderResults else null }, dismiss = ::dismiss, stop = { stopSelf() }, speech = speech,
+            cancel = {
+                scan?.cancel()
+                if (lastResult != null) renderResults() else windows.showMenu()
+            },
             cachedTranslation = { if (translationResource.isInitialized()) translation.cached(it) else null },
             translate = { text, status, done -> scope.launch(translations) { done(translation.translate(text, status)) } },
         )
+        scope.launch { speech.playback.collect { windows.updateSpeech(it) } }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.scanner_channel), NotificationManager.IMPORTANCE_LOW)
         )
@@ -84,6 +90,7 @@ class ScannerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopSelf()
+            ACTION_RETURN -> if (running.value) draw { windows.returnFromSettings() } else stopSelf()
             ACTION_ENABLE -> {
                 if (!Settings.canDrawOverlays(this)) {
                     stopSelf()
@@ -99,20 +106,19 @@ class ScannerService : Service() {
 
     private fun startScanner() {
         try {
+            val activated = SystemClock.elapsedRealtime()
             foreground(projecting = false)
             windows.showButton()
             running.value = true
+            speech.prepareSession(activated)
         } catch (_: RuntimeException) {
             stopSelf()
         }
     }
 
-    private fun requestScan() {
+    private fun requestScan(next: ScanMode) {
         if (scan?.isActive == true || consentRequest != null) return
-        translations.cancelChildren()
-        windows.resetResultsScroll()
-        lastFrame = null
-        lastResult = null
+        mode = next
         val active = frames
         if (active != null) {
             capture(active)
@@ -182,8 +188,15 @@ class ScannerService : Service() {
                         windows.displayRotation())
                     if (frameGeometry != geometry) readingArea = null
                     frameGeometry = geometry
-                    lastFrame = readerFrame
-                    analyze(readerFrame, startedAt, frame.width, frame.height, fullFrame = true)
+                    when (mode) {
+                        ScanMode.ALL -> analyze(readerFrame,startedAt,frame.width,frame.height,fullFrame = true)
+                        ScanMode.SELECT -> chooseRegion(readerFrame,geometry)
+                        ScanMode.SAVED -> {
+                            val saved = readingArea
+                            if (saved == null) windows.showMessage(R.string.reading_area_rotated)
+                            else analyze(readerFrame.crop(saved),startedAt)
+                        }
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -206,7 +219,7 @@ class ScannerService : Service() {
         fullFrame: Boolean = false,
     ) {
         draw { windows.showMessage(R.string.scanning_dialogue, busy = true) }
-        val area = readingArea.takeIf { fullFrame }
+        val area: PixelBounds? = null // Both providers receive the same pre-cropped pixels.
         val (recognition, groups) = try {
             withContext(Dispatchers.Default) {
                 val result = api.scan(bitmap, area) {
@@ -227,7 +240,9 @@ class ScannerService : Service() {
         val comparisonCrop = bitmap.takeIf {
             !fullFrame && bitmap.width.toLong() * bitmap.height <= MAX_ENHANCEMENT_PIXELS
         }
-        lastResult = ScanResult(recognition, groups, scanTime, fullFrame, comparisonCrop)
+        translations.cancelChildren()
+        windows.resetResultsScroll()
+        lastResult = ScanResult(recognition, groups, scanTime, mode, comparisonCrop)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             val dialogueCount = groups.count { it.kind == TextKind.DIALOGUE }
             Log.i("ManhwaScan", "cards=${groups.size} dialogue=$dialogueCount hidden=${groups.size - dialogueCount} " +
@@ -242,8 +257,8 @@ class ScannerService : Service() {
             windows.showResults(
                 result.groups, result.studyCards, result.recognition.durationMillis, result.scanTime, showAll, result.recognition.engine,
                 toggleMode = { showAll = !showAll; renderResults() },
-                selectRegion = ::chooseRegion,
-                clearArea = if (readingArea != null) ({ saveArea(null) }) else null,
+                rescan = { requestScan(result.mode) },
+                clearArea = if (readingArea != null) ({ readingArea = null; renderResults() }) else null,
                 compareOcr = result.comparisonCrop?.let { { compareOcr(result, it) } },
                 refresh = ::renderResults,
             )
@@ -270,44 +285,30 @@ class ScannerService : Service() {
         }
     }
 
-    private fun chooseRegion() {
-        val image = lastFrame ?: return
-        draw {
-            windows.showRegion(
-                image, ::renderResults,
-                scanRegion = { bounds ->
-                    if (scan?.isActive != true) {
-                        val crop = Bitmap.createBitmap(image, bounds.left, bounds.top, bounds.width, bounds.height)
-                        windows.resetResultsScroll()
-                        scan = scope.launch { analyze(crop, SystemClock.elapsedRealtime()) }
-                    }
-                },
-                saveArea = ::saveArea,
-            )
-        }
-    }
+    private fun Bitmap.crop(b: PixelBounds) = Bitmap.createBitmap(this,b.left,b.top,b.width,b.height)
 
-    private fun saveArea(area: PixelBounds?) {
-        val image = lastFrame ?: return
-        val result = lastResult ?: return
-        if (area != null && frameGeometry?.rotation != windows.displayRotation()) {
-            Toast.makeText(this, R.string.reading_area_rotated, Toast.LENGTH_SHORT).show()
-            return
+    private fun chooseRegion(image: Bitmap, geometry: FrameGeometry) {
+        picking = true
+        fun confirm(bounds: PixelBounds, remember: Boolean) {
+            if (!picking) return
+            picking = false
+            if (frames == null || frameGeometry != geometry || geometry.rotation != windows.displayRotation()) {
+                windows.showMessage(R.string.reading_area_rotated)
+                return
+            }
+            if (remember) readingArea = bounds
+            mode = if (remember) ScanMode.SAVED else ScanMode.SELECT
+            scan = scope.launch { analyze(image.crop(bounds),SystemClock.elapsedRealtime()) }
         }
-        readingArea = area
-        if (result.fullFrame) {
-            lastResult = result.copy(groups = classifyDialogues(
-                result.groups.map { it.dialogue }, image.width, image.height, area, image::getPixel,
-            ))
-        }
-        renderResults()
+        windows.showRegion(image, {
+            picking = false
+            if (lastResult != null) renderResults() else windows.showMenu()
+        }, { confirm(it,false) }, { confirm(it,true) })
     }
 
     private fun dismiss() {
-        translations.cancelChildren()
-        windows.resetResultsScroll()
-        lastFrame = null
-        lastResult = null
+        speech.stop()
+        picking = false
         draw { windows.showButton() }
     }
 
@@ -317,12 +318,12 @@ class ScannerService : Service() {
         speech.stop()
         windows.resetResultsScroll()
         endProjection()
-        lastFrame = null
         lastResult = null
         draw { windows.showMessage(R.string.capture_stopped) }
     }
 
     private fun endProjection() {
+        picking = false
         frames?.close()
         frames = null
         frameGeometry = null
@@ -342,16 +343,19 @@ class ScannerService : Service() {
         if (frameGeometry?.rotation != windows.displayRotation()) {
             readingArea = null
         }
-        draw { windows.fitToScreen() }
+        if (picking) {
+            picking = false
+            draw { windows.showMessage(R.string.reading_area_rotated) }
+        } else draw { windows.fitToScreen() }
     }
 
     override fun onDestroy() {
         running.value = false
         clearConsent()
         scope.cancel()
+        picking = false
         frames?.close()
         frames = null
-        lastFrame = null
         lastResult = null
         runCatching { windows.hide() }
         if (recognizerResource.isInitialized()) recognizer.close()
@@ -411,7 +415,7 @@ class ScannerService : Service() {
         val recognition: OcrResult,
         val groups: List<ClassifiedDialogue>,
         val scanTime: Long,
-        val fullFrame: Boolean,
+        val mode: ScanMode,
         val comparisonCrop: Bitmap?,
         val enhanced: OcrResult? = null,
         val studyCards: List<StudyCard> = groups.map { StudyCard(it.dialogue.rawText) },
@@ -431,6 +435,7 @@ class ScannerService : Service() {
         private val running = MutableStateFlow(false)
         val enabled = running.asStateFlow()
         const val ACTION_ENABLE = "com.abdellahgo.manhwalens.ENABLE_SCANNER"
+        const val ACTION_RETURN = "com.abdellahgo.manhwalens.RETURN"
         const val ACTION_STOP = "com.abdellahgo.manhwalens.STOP_SCANNER"
         internal const val ACTION_CONSENT = "com.abdellahgo.manhwalens.CAPTURE_CONSENT"
         internal const val EXTRA_REQUEST = "request"

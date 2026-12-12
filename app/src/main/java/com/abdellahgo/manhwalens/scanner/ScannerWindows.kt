@@ -51,9 +51,31 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
+import com.abdellahgo.manhwalens.cloud.CloudSettings
+import com.abdellahgo.manhwalens.cloud.Mode
+import com.abdellahgo.manhwalens.cloud.Provider
+import com.abdellahgo.manhwalens.ocr.PageRecognizer
+import com.abdellahgo.manhwalens.MainActivity
+import android.content.Intent
+import android.view.KeyEvent
+
+internal enum class ScanMode { ALL, SELECT, SAVED }
+
+private val slate = 0xFF151D26.toInt()
+private val surface = 0xFF232E39.toInt()
+private val teal = 0xFF237B70.toInt()
+private val mint = 0xFFA8D7CE.toInt()
+private val ink = 0xFFEDF2F5.toInt()
+private val muted = 0xFF9BAAB8.toInt()
+private val border = 0xFF394650.toInt()
+private val danger = 0xFFEF8C8C.toInt()
+
 internal class ScannerWindows(
     context: Context,
-    private val scan: () -> Unit,
+    private val scan: (ScanMode) -> Unit,
+    private val saved: () -> Boolean,
+    private val resumeResults: () -> (() -> Unit)?,
+    private val cancel: () -> Unit,
     private val dismiss: () -> Unit,
     private val stop: () -> Unit,
     private val speech: FrenchSpeech,
@@ -78,63 +100,125 @@ internal class ScannerWindows(
     private var scrollY = 0
 
     fun resetResultsScroll() {
+        translations.clear()
         resultScroll = null
         scrollY = 0
     }
 
-    fun showButton() {
-        val width = dp(88)
-        val height = dp(52)
-        val button = Button(windowContext).apply {
-            setText(R.string.scan)
-            setAllCaps(false)
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            background = shape(0xFF174E4F.toInt(), 26)
-            elevation = dp(5).toFloat()
-            setOnClickListener { scan() }
+    private var playbackButton: ImageButton? = null
+    private var backAction: () -> Unit = dismiss
+    private var details = false
+    private val translations = mutableMapOf<String,String>()
+    private var scanMode = ScanMode.ALL
+
+    fun updateSpeech(state: FrenchSpeech.Playback) {
+        playbackButton?.apply {
+            visibility = if (state == FrenchSpeech.Playback.IDLE) View.GONE else View.VISIBLE
+            setImageResource(if (state == FrenchSpeech.Playback.PREPARING) R.drawable.ic_record_voice_over else R.drawable.ic_study_stop)
+            contentDescription = if (state == FrenchSpeech.Playback.PREPARING) "Preparing speech · Stop" else "Stop speech"
+            tooltipText = contentDescription
         }
-        val params = parameters(width, height)
-        params.x = buttonX ?: (availableSize().first - width - dp(14))
+    }
+
+    private fun start(mode: ScanMode) {
+        scanMode = mode
+        scan(mode)
+    }
+
+    fun showButton() {
+        playbackButton = null
+        backAction = dismiss
+        val size = dp(52)
+        val button = icon(R.drawable.ic_center_focus_strong,R.string.open_tools,::showMenu).apply {
+            background = shape(teal,26)
+            setColorFilter(ink)
+            elevation = dp(5).toFloat()
+        }
+        val params = parameters(size,size)
+        params.x = buttonX ?: (availableSize().first - size - dp(14))
         params.y = buttonY ?: dp(92)
         button.setOnTouchListener(DragButton(params))
-        show(button, params)
+        show(button,params)
+    }
+
+    fun showMenu() {
+        playbackButton = null
+        backAction = dismiss
+        val buttons = mutableListOf<View>(
+            icon(R.drawable.ic_center_focus_strong,R.string.scan_all) { start(ScanMode.ALL) },
+            icon(R.drawable.ic_crop_free,R.string.select_region) { start(ScanMode.SELECT) })
+        if (saved()) buttons.add(icon(R.drawable.ic_crop,R.string.scan_saved) { start(ScanMode.SAVED) })
+        resumeResults()?.let { buttons.add(icon(R.drawable.ic_visibility,R.string.back_to_results,it)) }
+        buttons.add(icon(R.drawable.ic_settings,R.string.quick_settings) { quick(::showMenu) })
+        buttons.add(icon(R.drawable.ic_stop_circle,R.string.stop_scanner,stop).apply { setColorFilter(danger) })
+        buttons.add(icon(R.drawable.ic_close,R.string.collapse,dismiss))
+        val screen = availableSize().first
+        val width = minOf(dp(48 * buttons.size + 8),screen)
+        val x = buttonX ?: (screen - dp(66))
+        val row = actionRow(*buttons.toTypedArray()).apply {
+            tag = "menu"
+            background = shape(slate,26)
+            elevation = dp(6).toFloat()
+            setPadding(dp(4),dp(2),dp(4),dp(2))
+        }
+        val params = parameters(width,dp(52))
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        row.isFocusableInTouchMode = true
+        row.setOnKeyListener { _, key, event ->
+            if (key == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) { dismiss(); true } else false
+        }
+        params.x = if (x + width <= screen) x else x + dp(52) - width
+        params.y = buttonY ?: dp(92)
+        show(row,params)
     }
 
     fun showMessage(message: Int, busy: Boolean = false, detail: String? = null) {
-        val panel = panel()
-        panel.addView(label(detail ?: windowContext.getString(message), 16f).apply {
-            setPadding(0, dp(12), 0, dp(12))
+        backAction = cancel
+        playbackButton = null
+        val panel = panel(false)
+        val row = LinearLayout(windowContext).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(icon(R.drawable.ic_arrow_back,R.string.reading_back,cancel))
+        if (busy) row.addView(ProgressBar(windowContext),dp(24),dp(24))
+        row.addView(label(detail ?: windowContext.getString(message), 15f).apply {
+            setPadding(dp(8),dp(12),dp(6),dp(12))
             if (busy) accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        })
-        if (!busy) {
-            panel.addView(actionRow(action(R.string.close_panel, dismiss), action(R.string.rescan, scan)))
-        }
-        showPanel(panel, WindowManager.LayoutParams.WRAP_CONTENT)
+            else setTextColor(danger)
+        },LinearLayout.LayoutParams(0,-2,1f))
+        if (!busy) row.addView(icon(R.drawable.ic_refresh,R.string.rescan) { start(scanMode) })
+        row.addView(icon(R.drawable.ic_close,R.string.close_panel) { if (busy) cancel(); dismiss() })
+        panel.addView(row)
+        showPanel(panel,WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
     fun showResults(
         groups: List<ClassifiedDialogue>, studyCards: List<StudyCard>, ocrMillis: Long, scanMillis: Long,
-        showAll: Boolean, engine: String, toggleMode: () -> Unit, selectRegion: () -> Unit, clearArea: (() -> Unit)?,
+        showAll: Boolean, engine: String, toggleMode: () -> Unit, rescan: () -> Unit, clearArea: (() -> Unit)?,
         compareOcr: (() -> Unit)?, refresh: () -> Unit,
     ) {
-        val panel = panel()
+        backAction = ::showMenu
+        val panel = panel(false)
         val visible = groups.indices.filter { showAll || groups[it].kind == TextKind.DIALOGUE }
+        val diagnostics = label("$engine · " + windowContext.getString(R.string.scan_timing, ocrMillis, scanMillis),12f)
+        diagnostics.setPadding(dp(8),0,dp(8),dp(8))
+        diagnostics.visibility = if (details) View.VISIBLE else View.GONE
         panel.addView(LinearLayout(windowContext).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(action(if (showAll) R.string.dialogue_only else R.string.all_text, toggleMode))
-            val summary = "$engine · " + windowContext.getString(R.string.result_visibility, visible.size, groups.size - visible.size) +
-                "\n" + windowContext.getString(R.string.scan_timing, ocrMillis, scanMillis)
-            addView(label(summary, 12f), LinearLayout.LayoutParams(0, -2, 1f))
-            val rate = action(R.string.speech_rate) {}
-            fun displayRate() {
-                rate.text = speech.rate.label
-                rate.contentDescription = windowContext.getString(R.string.speech_rate, speech.rate.label)
-            }
-            displayRate()
-            rate.setOnClickListener { speech.cycleRate(); displayRate() }
-            addView(rate)
+            addView(icon(R.drawable.ic_arrow_back,R.string.reading_back,::showMenu))
+            addView(label("${visible.size} / ${groups.size}",15f).apply {
+                contentDescription = windowContext.getString(R.string.result_visibility,visible.size,groups.size-visible.size)
+            },LinearLayout.LayoutParams(0,-2,1f))
+            addView(stopAudio())
+            addView(icon(R.drawable.ic_filter_list,if (showAll) R.string.dialogue_only else R.string.all_text,toggleMode).apply {
+                if (!showAll) background = shape(teal,16)
+            })
+            addView(icon(R.drawable.ic_info,R.string.details) {
+                details = !details
+                diagnostics.visibility = if (details) View.VISIBLE else View.GONE
+            })
+            addView(icon(R.drawable.ic_settings,R.string.quick_settings) { quick(refresh) })
+            addView(icon(R.drawable.ic_close,R.string.close_panel,dismiss))
         })
+        panel.addView(diagnostics)
         val cards = LinearLayout(windowContext).apply { orientation = LinearLayout.VERTICAL }
         for (index in visible) {
             val card = studyCard(studyCards[index], groups[index].kind, refresh)
@@ -143,17 +227,20 @@ internal class ScannerWindows(
         if (groups.isEmpty()) cards.addView(label(windowContext.getString(R.string.capture_no_dialogue), 16f))
         else if (visible.isEmpty()) cards.addView(label(windowContext.getString(R.string.no_suggested_dialogue), 16f))
         val scroll = ScrollView(windowContext).apply { addView(cards) }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val region = action(R.string.select_region, selectRegion)
-        if (clearArea != null || compareOcr != null) {
-            val controls = listOfNotNull(
-                clearArea?.let { action(R.string.clear_reading_area, it) },
-                compareOcr?.let { action(R.string.compare_ocr, it) },
-            )
-            panel.addView(actionRow(*controls.toTypedArray()))
+        panel.tag = "cards"
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+        val tools = mutableListOf<View>(
+            icon(R.drawable.ic_center_focus_strong,R.string.scan_all) { start(ScanMode.ALL) },
+            icon(R.drawable.ic_crop_free,R.string.select_region) { start(ScanMode.SELECT) })
+        if (clearArea != null) {
+            tools.add(icon(R.drawable.ic_crop,R.string.scan_saved) { start(ScanMode.SAVED) })
+            tools.add(icon(R.drawable.ic_delete_outline,R.string.clear_reading_area,clearArea))
         }
-        panel.addView(actionRow(region, action(R.string.close_panel, dismiss), action(R.string.rescan, scan)))
-        showPanel(panel, panelHeight())
+        compareOcr?.let { tools.add(icon(R.drawable.ic_compare,R.string.compare_ocr,it)) }
+        tools.add(rateButton())
+        tools.add(icon(R.drawable.ic_refresh,R.string.rescan,rescan))
+        panel.addView(actionRow(*tools.toTypedArray()))
+        showPanel(panel, WindowManager.LayoutParams.WRAP_CONTENT)
         resultScroll = scroll
         scroll.post { if (resultScroll == scroll) scroll.scrollTo(0, scrollY) }
     }
@@ -162,7 +249,7 @@ internal class ScannerWindows(
         val text = study.text
         val card = LinearLayout(windowContext).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(Color.WHITE, 10)
+            background = shape(surface, 14)
             setPadding(dp(12), dp(7), dp(8), 0)
         }
         val status = when {
@@ -178,7 +265,7 @@ internal class ScannerWindows(
                 linked.setSpan(object : ClickableSpan() {
                     override fun onClick(widget: View) = showWord(word.value, refresh)
                     override fun updateDrawState(ds: TextPaint) {
-                        ds.color = 0xFF174E4F.toInt()
+                        ds.color = ink
                         ds.isUnderlineText = false
                     }
                 }, word.range.first, word.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -191,8 +278,8 @@ internal class ScannerWindows(
         val translateButton = icon(R.drawable.ic_study_translate, R.string.translate_dialogue) {}
         translateButton.setOnClickListener { output.second(translateButton) }
         card.addView(LinearLayout(windowContext).apply {
-            addView(translateButton)
             addView(icon(R.drawable.ic_study_speak, R.string.speak_dialogue) { study.speak(speech::speak) })
+            addView(translateButton)
             addView(icon(R.drawable.ic_study_edit, R.string.edit_dialogue) { showEditor(study, refresh) })
             addView(icon(R.drawable.ic_study_copy, R.string.copy_dialogue) { copy(study.text) })
         })
@@ -200,6 +287,7 @@ internal class ScannerWindows(
     }
 
     private fun showWord(word: String, back: () -> Unit) {
+        backAction = back
         val panel = panel()
         panel.addView(label(windowContext.getString(R.string.selected_word), 13f))
         panel.addView(frenchLabel(word, 22f))
@@ -212,21 +300,27 @@ internal class ScannerWindows(
             addView(icon(R.drawable.ic_study_speak, R.string.speak_word) { speech.speak(word) })
             addView(icon(R.drawable.ic_study_copy, R.string.copy_word) { copy(word) })
         })
-        panel.addView(actionRow(action(R.string.back_to_results, back)))
         showPanel(panel, WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showEditor(study: StudyCard, back: () -> Unit) {
+        backAction = back
+        playbackButton = null
         val panel = panel(includeHeader = false)
         val form = LinearLayout(windowContext).apply { orientation = LinearLayout.VERTICAL }
         val field = EditText(windowContext).apply {
+            setOnKeyListener { _, key, event ->
+                if (key == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) { back(); true } else false
+            }
             hint = windowContext.getString(R.string.french_text)
             contentDescription = hint
             textDirection = View.TEXT_DIRECTION_LTR
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.START or Gravity.TOP
             textLocale = Locale.FRENCH
-            setTextColor(0xFF122927.toInt())
+            setTextColor(ink)
+            setHintTextColor(muted)
+            backgroundTintList = ColorStateList.valueOf(mint)
             textSize = 17f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -267,6 +361,7 @@ internal class ScannerWindows(
         }
         val text = label("", 16f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val spinner = ProgressBar(windowContext).apply { visibility = View.GONE }
+        line.addView(label("",11f).apply { tag = "provider"; setTextColor(muted) })
         line.addView(spinner, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
         line.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
         fun arabic(value: String) {
@@ -274,11 +369,17 @@ internal class ScannerWindows(
             text.layoutDirection = View.LAYOUT_DIRECTION_RTL
             text.textDirection = View.TEXT_DIRECTION_RTL
             text.gravity = Gravity.START
-            text.text = value
+            val parts = value.split('\n',limit = 2)
+            text.text = parts.last()
+            text.tooltipText = parts.first()
+            if (parts.size == 2) {
+                line.findViewWithTag<TextView>("provider")?.text = parts.first().substringBefore(" ·") +
+                    if ("fallback" in parts.first()) " ↩" else ""
+            }
             spinner.visibility = View.GONE
             line.visibility = View.VISIBLE
         }
-        cachedTranslation(source)?.let(::arabic)
+        (translations[source] ?: cachedTranslation(source))?.let(::arabic)
         return line to { button ->
             button.isEnabled = false
             translate(source, { phase ->
@@ -297,7 +398,10 @@ internal class ScannerWindows(
                 text.setText(message)
                 line.visibility = View.VISIBLE
             }, { result ->
-                if (result != null) arabic(result)
+                if (result != null) {
+                    if ('\n' in result) translations[source] = result
+                    arabic(result)
+                }
                 button.isEnabled = true
             })
         }
@@ -319,6 +423,7 @@ internal class ScannerWindows(
     }
 
     fun showComparison(original: String, enhanced: String?, back: () -> Unit) {
+        backAction = back
         val panel = panel()
         val results = LinearLayout(windowContext).apply {
             orientation = LinearLayout.VERTICAL
@@ -336,20 +441,22 @@ internal class ScannerWindows(
             })
         }
         panel.addView(ScrollView(windowContext).apply { addView(results) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        panel.addView(actionRow(action(R.string.back_to_results, back)))
         showPanel(panel, panelHeight())
     }
 
     fun showRegion(image: Bitmap, back: () -> Unit, scanRegion: (PixelBounds) -> Unit, saveArea: (PixelBounds) -> Unit) {
-        val panel = panel()
+        backAction = back
+        playbackButton = null
+        val panel = panel(false)
         panel.addView(label(windowContext.getString(R.string.region_hint), 14f))
         val picker = RegionPicker(windowContext, image)
         panel.addView(picker, LinearLayout.LayoutParams(-1, 0, 1f))
         val apply = action(R.string.scan_region) { picker.bounds()?.let(scanRegion) }.apply { isEnabled = false }
         val remember = action(R.string.use_reading_area) { picker.bounds()?.let(saveArea) }.apply { isEnabled = false }
         picker.selectionChanged = { apply.isEnabled = it; remember.isEnabled = it }
-        panel.addView(actionRow(action(R.string.back_to_results, back), apply, remember))
-        showPanel(panel, panelHeight())
+        panel.addView(actionRow(icon(R.drawable.ic_arrow_back,R.string.reading_back,back),
+            icon(R.drawable.ic_undo,R.string.reset_selection,picker::reset), apply, remember))
+        showPanel(panel,availableSize().second - dp(24))
     }
 
     fun hide() {
@@ -366,7 +473,8 @@ internal class ScannerWindows(
     fun fitToScreen() {
         val current = window ?: return
         val params = layout ?: return
-        if (current !is Button) {
+        if (current.tag == "menu") return showMenu()
+        if (current !is ImageButton) {
             params.width = panelWidth()
             if (params.height != WindowManager.LayoutParams.WRAP_CONTENT) {
                 params.height = if (current.findFocus() is EditText) editorHeight() else panelHeight()
@@ -405,6 +513,13 @@ internal class ScannerWindows(
     }
 
     private fun showPanel(panel: LinearLayout, height: Int, edit: Boolean = false) {
+        panel.isFocusableInTouchMode = true
+        panel.setOnKeyListener { _, key, event ->
+            if (key != KeyEvent.KEYCODE_BACK) false else {
+                if (event.action == KeyEvent.ACTION_UP) backAction()
+                true
+            }
+        }
         val params = parameters(panelWidth(), height)
         params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -427,59 +542,162 @@ internal class ScannerWindows(
         title = "Manhwa Lens"
     }
 
-    private fun panel(includeHeader: Boolean = true) = LinearLayout(windowContext).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(12), 0, dp(12), dp(3))
-        background = shape(0xFFF0F6F4.toInt(), 14)
-        elevation = dp(7).toFloat()
-        if (includeHeader) {
-            addView(LinearLayout(windowContext).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(label(windowContext.getString(R.string.app_name), 18f), LinearLayout.LayoutParams(0, -2, 1f))
-                addView(icon(R.drawable.ic_study_stop, R.string.stop_speech, speech::stop))
-                addView(action(R.string.stop_scanner, stop))
-            })
+    private fun panel(includeHeader: Boolean = true): LinearLayout = object : LinearLayout(windowContext) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val height = if (tag == "cards") MeasureSpec.makeMeasureSpec(
+                minOf(panelHeight(),MeasureSpec.getSize(heightMeasureSpec)),MeasureSpec.AT_MOST
+            ) else heightMeasureSpec
+            super.onMeasure(widthMeasureSpec,height)
         }
+    }.apply {
+        orientation = LinearLayout.VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        setPadding(dp(8),dp(4),dp(8),dp(5))
+        background = shape(slate,20)
+        elevation = dp(7).toFloat()
+        if (includeHeader) addView(LinearLayout(windowContext).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(icon(R.drawable.ic_arrow_back,R.string.reading_back,backAction))
+            addView(label("",13f),LinearLayout.LayoutParams(0,-2,1f))
+            addView(stopAudio())
+            addView(icon(R.drawable.ic_close,R.string.close_panel,dismiss))
+        })
+    }
+
+    private fun stopAudio() = icon(R.drawable.ic_study_stop,R.string.stop_speech,speech::stop).also {
+        playbackButton = it
+        it.setColorFilter(danger)
+        updateSpeech(speech.playback.value)
     }
 
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
         cornerRadius = dp(radius).toFloat()
         setColor(color)
+        if (color == slate || color == surface) setStroke(dp(1),border)
     }
 
     private fun label(text: String, size: Float) = TextView(windowContext).apply {
         this.text = text
         textSize = size
-        setTextColor(0xFF122927.toInt())
+        setTextColor(if (size <= 13f) muted else ink)
     }
 
-    private fun action(text: Int, onClick: () -> Unit) = Button(windowContext).apply {
-        setText(text)
-        setAllCaps(false)
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        minWidth = 0
-        minimumWidth = 0
-        setPadding(dp(8), 0, dp(8), 0)
+    private fun action(text: Int, onClick: () -> Unit) = icon(when(text) {
+        R.string.restore_ocr -> R.drawable.ic_restore
+        R.string.save_edit, R.string.use_reading_area -> R.drawable.ic_save
+        R.string.scan_region -> R.drawable.ic_done
+        else -> R.drawable.ic_arrow_back
+    },text,onClick)
+
+    private fun rateButton() = label(speech.rate.label,14f).apply {
+        gravity = Gravity.CENTER
+        setTextColor(mint)
+        contentDescription = windowContext.getString(R.string.speech_rate,speech.rate.label)
+        tooltipText = contentDescription
         background = actionBackground()
-        setOnClickListener { onClick() }
+        setOnClickListener {
+            speech.cycleRate()
+            text = speech.rate.label
+            contentDescription = windowContext.getString(R.string.speech_rate,speech.rate.label)
+            tooltipText = contentDescription
+        }
     }
 
     private fun icon(drawable: Int, description: Int, onClick: () -> Unit) = ImageButton(windowContext).apply {
         setImageResource(drawable)
+        imageTintList = ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(border,mint))
         contentDescription = windowContext.getString(description)
-        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        tooltipText = contentDescription
+        layoutParams = LinearLayout.LayoutParams(dp(48),dp(48))
+        setPadding(dp(10),dp(10),dp(10),dp(10))
+        scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
         background = actionBackground()
         setOnClickListener { onClick() }
     }
 
     private fun actionBackground() = RippleDrawable(
-        ColorStateList.valueOf(0x22174E4F), null, shape(Color.WHITE, 8)
+        ColorStateList.valueOf(0x55237B70), null, shape(Color.WHITE, 12)
     )
 
-    private fun actionRow(vararg buttons: Button) = LinearLayout(windowContext).apply {
-        for (button in buttons) addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+    private fun actionRow(vararg buttons: View) = LinearLayout(windowContext).apply {
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        for (button in buttons) addView(button, LinearLayout.LayoutParams(0,dp(48),1f))
+    }
+
+    private var resumeSettings: (() -> Unit)? = null
+    fun returnFromSettings() {
+        val resume = resumeSettings ?: return
+        resumeSettings = null
+        if (window == null) resume()
+    }
+
+    private fun quick(back: () -> Unit) {
+        backAction = back
+        val cfg = CloudSettings(windowContext)
+        playbackButton = null
+        val root = panel(false)
+        val body = LinearLayout(windowContext).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(LinearLayout(windowContext).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(icon(R.drawable.ic_arrow_back,R.string.reading_back,back))
+            addView(label("Quick settings",17f),LinearLayout.LayoutParams(0,-2,1f))
+            addView(icon(R.drawable.ic_launch,R.string.advanced_settings) {
+                resumeSettings = { quick(back) }
+                hide()
+                windowContext.startActivity(Intent(windowContext,MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("learning",true))
+            })
+            addView(icon(R.drawable.ic_close,R.string.close_panel,dismiss))
+        })
+        fun entry(title: String, value: () -> String, next: () -> Unit) {
+            val row = LinearLayout(windowContext).apply {
+                background = shape(surface,12)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12),dp(6),dp(8),dp(6))
+                minimumHeight = dp(54)
+            }
+            val text = label(value(),15f)
+            row.addView(LinearLayout(windowContext).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(title,12f))
+                addView(text)
+            },LinearLayout.LayoutParams(0,-2,1f))
+            row.addView(android.widget.ImageView(windowContext).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(mint)
+            })
+            if (title == "French voice" && speech.voices.value.options.size <= 1) {
+                row.getChildAt(1).visibility = View.GONE
+            } else row.setOnClickListener { next(); text.text = value() }
+            body.addView(row,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(6) })
+        }
+        entry("Speech rate",{ speech.rate.label },speech::cycleRate)
+        entry("French voice",{ speech.voices.value.selected ?: "Preparing…" }) {
+            val state = speech.voices.value
+            if (state.options.isNotEmpty()) speech.selectVoice(state.options[
+                (state.options.indexOfFirst { it.id == state.selected } + 1) % state.options.size].id)
+        }
+        for (p in listOf(Provider.OCR,Provider.DEEPL)) {
+            val ocr = p == Provider.OCR
+            val names = listOf("Automatic",p.title) + if (ocr) listOf("Paddle Small","Paddle Tiny") else listOf("ML Kit")
+            var index = when (cfg.mode(p)) {
+                Mode.AUTO -> 0
+                Mode.CLOUD -> 1
+                Mode.LOCAL -> if (ocr && PageRecognizer.fastMode(windowContext)) 3 else 2
+            }
+            entry(if (ocr) "OCR" else "Translation",{
+                names[index] + if (index <= 1 && !cfg.enabled(p)) " · cloud off" else ""
+            }) {
+                index = (index+1) % names.size
+                if (ocr && index >= 2) PageRecognizer.selectFast(windowContext,index == 3)
+                val mode = when(index) { 0 -> Mode.AUTO; 1 -> Mode.CLOUD; else -> Mode.LOCAL }
+                cfg.prefs.edit().putString("$p.mode",mode.name).apply()
+            }
+        }
+        entry("Automatic local fallback",{ if (cfg.fallback) "On" else "Off" }) { cfg.toggle("fallback",!cfg.fallback) }
+        root.addView(ScrollView(windowContext).apply { addView(body) },LinearLayout.LayoutParams(-1,0,1f))
+        showPanel(root,minOf(panelHeight(),dp(370)))
     }
 
     private fun panelWidth() = minOf(dp(390), (availableSize().first - dp(16)).coerceAtLeast(1))
@@ -554,7 +772,7 @@ private class RegionPicker(context: Context, private val bitmap: Bitmap) : View(
     private val selection = RectF()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF00CF9E.toInt()
+        color = mint
         style = Paint.Style.STROKE
         strokeWidth = 3f * resources.displayMetrics.density
     }
@@ -575,9 +793,18 @@ private class RegionPicker(context: Context, private val bitmap: Bitmap) : View(
         post { selectionChanged(false) }
     }
 
+    fun reset() { selection.setEmpty(); selectionChanged(false); invalidate() }
+
     override fun onDraw(canvas: Canvas) {
         canvas.drawBitmap(bitmap, null, imageBounds, paint)
-        if (!selection.isEmpty) canvas.drawRect(selection, outline)
+        if (!selection.isEmpty) {
+            val save = canvas.save()
+            canvas.clipRect(imageBounds)
+            canvas.clipOutRect(selection)
+            canvas.drawColor(0x88151D26.toInt())
+            canvas.restoreToCount(save)
+            canvas.drawRect(selection,outline)
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

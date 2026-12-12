@@ -135,6 +135,8 @@ private fun KeyForm(api: ProviderApi, p: Provider) {
     }
     AndroidView(factory = { context ->
         EditText(context).apply {
+            setTextColor(0xFFEDF2F5.toInt())
+            setHintTextColor(0xFF9BAAB8.toInt())
             hint = "New API key"
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
