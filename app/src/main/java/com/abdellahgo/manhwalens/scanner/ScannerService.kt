@@ -165,6 +165,7 @@ class ScannerService : Service() {
         scan = scope.launch {
             val startedAt = SystemClock.elapsedRealtime()
             try {
+                speech.stop()
                 windows.hide()
                 // Allow WindowManager's removal and the consent activity transition to be composed.
                 delay(240)

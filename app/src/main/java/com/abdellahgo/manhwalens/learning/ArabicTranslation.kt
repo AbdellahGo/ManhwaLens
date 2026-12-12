@@ -17,14 +17,13 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal enum class TranslationPhase { WAITING, FRENCH_MODEL, ARABIC_MODEL, TRANSLATING, OFFLINE, MODEL_FAILED, FAILED }
 
 /** The only network operation is an explicitly requested ML Kit model download. */
 internal class ArabicTranslation(context: Context) : AutoCloseable {
-    private val lock = Mutex()
+    private val lock = com.abdellahgo.manhwalens.ocr.inferenceGate
     private val cache = LruCache<String, String>(80)
     private val appContext = context.applicationContext
     private val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
