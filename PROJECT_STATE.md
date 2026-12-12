@@ -1,6 +1,13 @@
-# Manhwa Lens · 0.3.0 core replacement
+# Manhwa Lens · 0.4.0 hybrid engines
 
-## Current development build
+Branch `feature/hybrid-cloud-engines` from `3a7d609`, tag `checkpoint/pre-hybrid-3a7d609`. [Hybrid report](HYBRID_CLOUD_REPORT.md) · [Translation comparison](docs/hybrid-translation.csv).
+
+- DeepL Developer and OCR.space Engine 2 are independently opt-in in Learning settings. Automatic chooses enabled cloud providers first. Both local Paddle modes, ML Kit translation, reconstruction and SIWIS remain available. Enter Android keys separately in API Management.
+- Desktop review flagged 7/46 DeepL translations against 25/46 historical ML Kit. Engine 2 took 680 ms median HTTP but scored 4.89% CER and 79/104 one-to-one dialogues. Small remains more accurate. Engine 3 excluded for latency and coordinate errors.
+- [ARM64](dist/ManhwaLens-0.4.0-arm64-debug.apk) · [Universal](dist/ManhwaLens-0.4.0-universal-debug.apk). Signer matches 0.3.0. Emulator update verified at 0.4.0 code 5. 32 JVM and 16 executed Android tests passed, three historical benchmarks skipped. Lint had 33 warnings and no errors. Missing-key local fallback took 1.74 and 1.55 seconds on emulator.
+- Pending Xiaomi update, Android API credentials and consent, live cloud scan, translation, timing, memory and offline acceptance. No physical device testing in this release.
+
+## Historical 0.3.0 core replacement
 
 Branch refactor/core-engine-replacement, base and local checkpoint checkpoint/pre-core-73ac1ad. The prior milestone notes below describe their historical builds. **Open for acceptance**, with significant accuracy, latency and translation limitations. [Full core report](CORE_ENGINE_REPORT.md) · [Sources and licenses](docs/CORE_COMPONENTS.md) · [Checksums](tools/engines.sha256) · [Translation comparison](docs/core-translation.csv).
 

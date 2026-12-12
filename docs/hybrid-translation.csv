@@ -1,0 +1,50 @@
+ID,French,ML Kit Xiaomi 0.3.0,DeepL,DeepL review,Billed characters
+solid,Il est solide.,إنه قوي.,إنه متين.,Acceptable in context,14
+solid_upper,IL EST SOLIDE.,إنه قوي.,إنه متين.,Acceptable in context,14
+break,Impossible de briser ça avec une force normale.,لا يمكن كسر ذلك مع قوة عادية.,من المستحيل كسر هذا باستخدام القوة العادية.,Acceptable in context,47
+break_upper,IMPOSSIBLE DE BRISER ÇA AVEC UNE FORCE NORMALE.,لا يمكن كسر ذلك مع قوة عادية.,من المستحيل كسر هذا باستخدام القوة العادية.,Acceptable in context,47
+break_ocr,IMPOSSIBLE DE BRISER CA AVEC UNE FORCE NORMALE.,لا يمكن كسر كاليفورنيا مع قوة عادية.,من المستحيل كسر هذا باستخدام القوة العادية.,Acceptable in context,47
+break_ocr_lower,Impossible de briser ca avec une force normale.,لا يمكن كسر كاليفورنيا مع قوة عادية.,من المستحيل كسر هذا باستخدام القوة العادية.,Acceptable in context,47
+stronger,Il faut que je sois plus fort.,يجب أن أكون أقوى.,يجب أن أكون أقوى.,Acceptable in context,30
+arrived,Ils sont arrivés.,وصلوا.,لقد وصلوا.,Acceptable in context,17
+men_here,Les hommes sont ici.,الرجال هنا.,الرجال موجودون هنا.,Acceptable in context,20
+abandon,Je ne peux pas l'abandonner.,لا أستطيع الاستسلام.,لا أستطيع التخلي عنه.,Acceptable in context,28
+what,Qu'est-ce que tu fais ?,ماذا تفعل؟,ماذا تفعل؟,Acceptable in context,23
+impossible,C'est impossible.,هذا مستحيل.,هذا مستحيل.,Acceptable in context,17
+underestimate,Ne sous-estime pas ton adversaire.,لا تقلل من خصمك.,لا تقلل من شأن خصمك.,Acceptable in context,34
+numbers,"J'en ai vingt et un, mais il m'en faut quatre-vingts.",لدي واحد وعشرون، لكنه يأخذني ثمانين.,عمري واحد وعشرون عامًا، لكنني أحتاج إلى ثمانين عامًا.,Introduces age instead of an unspecified count,53
+shield,Le bouclier a cédé sous le deuxième coup.,الدرع مباع تحت اللقطة الثانية.,انهار الدرع تحت الضربة الثانية.,Acceptable in context,41
+seal,Ne brise pas le sceau avant l'aube.,لا تقطع الختم قبل الفجر.,لا تكسر الختم قبل الفجر.,Acceptable in context,35
+spell,Le sort a épuisé mes dernières réserves de mana.,استنفدت الإملاء احتياطتي الأخيرة من مانا.,لقد استنفد التعويذة آخر احتياطياتي من المانا.,Arabic verb gender disagreement,48
+parry,Pare son attaque sans reculer.,باريس هجومه دون التراجع.,صد هجومه دون أن يتراجع.,Shifts subject of retreating,30
+curse,La malédiction s'est retournée contre lui.,تحولت لعنة ضده.,انقلبت اللعنة عليه.,Acceptable in context,42
+archer,L'archère nous couvre depuis le toit.,الرماية تغطينا من السطح.,الرامية تغطي ظهرنا من على السطح.,Acceptable in context,37
+avenge,Promets-moi de ne pas chercher à me venger.,أعدني بعدم السعي للانتقام لي.,عدني ألا تحاول الانتقام مني.,Reverses who is avenged,43
+informal,"T'inquiète, j'ai déjà connu pire.",لا تقلق، لقد عرفت بالفعل سوءا.,لا تقلق، لقد مررت بما هو أسوأ من ذلك من قبل.,Acceptable in context,33
+give_up,"Laisse tomber, ça n'en vaut pas la peine.",إسقاط، لا يستحق كل هذا العناء.,انس الأمر، فهذا لا يستحق العناء.,Acceptable in context,41
+surprise,Tu m'as pris de court.,أخذتني قصيرة.,لقد فاجأتني.,Acceptable in context,22
+trouble,On est dans de beaux draps.,نحن في أوراق جميلة.,لقد وقعنا في مأزق كبير.,Acceptable in context,27
+beat,Il m'a donné du fil à retordre.,أعطاني وقتا عصيبا.,لقد تسبب لي في صعوبات كبيرة.,Acceptable in context,31
+rumor,Elle ne m'a jamais dit qu'il était parti.,لم تخبرني أبدا أنه ذهب.,لم تخبرني أبدًا أنه قد رحل.,Acceptable in context,41
+nobody,Personne ne doit savoir qu'on est ici.,لا ينبغي لأحد أن يعرفنا هنا.,يجب ألا يعلم أحد أننا هنا.,Acceptable in context,38
+hardly,Je l'ai à peine entendu respirer.,أنا بالكاد سمعت أنها تتنفس.,بالكاد سمعت صوت تنفسه.,Acceptable in context,33
+yet,Je n'ai pas encore perdu.,أنا لم أفقد بعد.,لم أخسر بعد.,Acceptable in context,25
+stop,Arrête !,توقف!,توقف!,Acceptable in context,8
+again,Encore ?,لا يزال؟,مرة أخرى؟,Acceptable in context,8
+ouch,Aïe !,فتح!,آه!,Acceptable in context,5
+wait,Attends-moi !,انتظرني,انتظرني!,Acceptable in context,13
+handoff,Donne-le-lui quand elle se réveillera.,أعطه عندما استيقظت.,أعطه لها عندما تستيقظ.,Acceptable in context,38
+noticed,"La garde nous a vus, mais elle n'a rien dit.",رأى الحرس لنا، لكنها لم تقل أي شيء.,رأتنا الحارسة، لكنها لم تقل شيئًا.,Acceptable in context,44
+together,Ils comptent sur nous pour tenir la porte.,إنهم يعتمدون علينا لعقد الباب.,إنهم يعتمدون علينا في حراسة البوابة.,Acceptable in context,42
+slipped,Le sol était gelé et j'ai glissé.,تم تجميد التربة وانزلقا.,كانت الأرض متجمدة فانزلقت.,Acceptable in context,33
+rank,Elle a obtenu le rang de chevalière.,حصلت على رتبة فارس.,وقد حصلت على رتبة فارس.,Masculine rank instead of explicit feminine,36
+bank,Rejoins-moi sur la rive opposée.,انضم إلي على البنك المعاكس.,انضم إليّ على الضفة المقابلة.,Acceptable in context,32
+chain,La chaîne a lâché quand j'ai tiré.,سقطت السلسلة عندما سحبت.,انقطع السلسلة عندما أطلقت النار.,Interprets pulling as shooting,34
+run,FUIS AVANT QU'ILS NE TE VOIENT !,يهرب قبل أن يراك!,اهرب قبل أن يروك!,Acceptable in context,32
+acro,LES ÉCUREUILS ONT MANGÉ TOUS LES FRUITS.,وقد تناول السناجب جميع الفواكه.,أكلت السناجب كل الفاكهة.,Acceptable in context,40
+california,J'habite en Californie depuis l'été dernier.,أعيش في كاليفورنيا منذ الصيف الماضي.,أعيش في كاليفورنيا منذ الصيف الماضي.,Acceptable in context,44
+turn,"C'est à toi de jouer, et pas à moi.",الأمر متروك لك للعب، وليس لي.,الأمر متروك لك، وليس لي.,Loses turn-taking,35
+soft,"Ne t'en fais pas, je suis là.",لا تقلق، أنا هنا.,لا تقلق، أنا هنا.,Acceptable in context,29
+probe46,Si ça vous chante.,,إذا كنت ترغب في ذلك.,Meaning retained,18
+probe47,Si ga vous chante.,,إذا كان ذلك يروق لكم.,Meaning retained,18
+probe48,Mon cœur bat vite.,,قلبي ينبض بسرعة.,Meaning retained,18

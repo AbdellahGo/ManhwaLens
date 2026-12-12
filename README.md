@@ -2,11 +2,17 @@
 
 Manhwa Lens is a native Android app for learning French while reading comics. It runs PaddleOCR PP-OCRv6 on-device and offers French-to-Arabic translation, French speech, and manual corrections from the floating results.
 
+## Hybrid engines · 0.4.0
+
+Open **Learning settings → API Management** to add and test a DeepL Developer/Free key or an OCR.space key. OCR tests upload a generated image. Enable each cloud permission separately. **Automatic** uses the enabled provider first. Local selections stay local. Disable automatic fallback to see provider failures directly.
+
+DeepL gets just the requested dialogue or word. OCR.space Engine 2 gets the selected reading area or the visible reader frame on Scan. To limit the very first upload, select a reading area while cloud OCR is off. Rotation and a new projection clear the area. Import and sharing stay local. Desktop benchmark keys in ignored `.env` never configure the APK. See [measurements and limitations](HYBRID_CLOUD_REPORT.md).
+
 ## Engine setup
 
 The signed Manhwa Lens app includes Small (default, best measured recognition) and Tiny (faster, more misses). Switch in **Learning settings**. The result names the engine. A native initialization or inference failure uses a labeled ML Kit fallback. All three engines work offline.
 
-For French neural speech, install the locally built SIWIS companion APK signed with the same key. Android exposes it as a separate offline TTS service. Manhwa Lens selects it directly without changing your default. Without it, install or choose an offline French voice. Arabic translation still uses ML Kit. See [measurements and remaining failures](CORE_ENGINE_REPORT.md).
+For French neural speech, install the locally built SIWIS companion APK signed with the same key. Android exposes it as a separate offline TTS service. Manhwa Lens selects it directly without changing your default. Without it, install or choose an offline French voice. Offline Arabic translation uses ML Kit. See [measurements and remaining failures](CORE_ENGINE_REPORT.md).
 
 ## Scan a page
 
