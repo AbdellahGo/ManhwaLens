@@ -12,10 +12,13 @@ android {
         applicationId = "com.abdellahgo.manhwalens"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.2"
+        versionCode = 4
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    sourceSets["main"].assets.srcDir("../engine-cache/src/main/assets")
+    packaging.jniLibs.pickFirsts.add("**/libc++_shared.so")
 
     buildFeatures {
         compose = true
@@ -32,6 +35,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(files("../engine-cache/libs/onnxruntime.aar", "../engine-cache/libs/opencv.aar"))
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

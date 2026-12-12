@@ -26,4 +26,5 @@ data class OcrResult(
     val durationMillis: Long,
     val sourceWidth: Int = imageWidth,
     val sourceHeight: Int = imageHeight,
+    val engine: String = "ML Kit",
 )

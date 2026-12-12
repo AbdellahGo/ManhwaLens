@@ -39,6 +39,8 @@ internal fun LearningSettings(speech: FrenchSpeech, prepareModels: () -> Unit, c
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val ocr by com.abdellahgo.manhwalens.ocr.PageRecognizer.diagnostic.collectAsState()
+                Text(ocr, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.translation_models), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(when (model) {
                     ModelState.CHECKING -> R.string.models_checking

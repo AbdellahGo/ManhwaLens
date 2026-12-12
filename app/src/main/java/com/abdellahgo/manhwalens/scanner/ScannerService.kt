@@ -25,7 +25,7 @@ import com.abdellahgo.manhwalens.learning.ArabicTranslation
 import com.abdellahgo.manhwalens.learning.FrenchSpeech
 import com.abdellahgo.manhwalens.learning.StudyCard
 import com.abdellahgo.manhwalens.ocr.ClassifiedDialogue
-import com.abdellahgo.manhwalens.ocr.LatinTextRecognizer
+import com.abdellahgo.manhwalens.ocr.PageRecognizer
 import com.abdellahgo.manhwalens.ocr.MAX_ENHANCEMENT_PIXELS
 import com.abdellahgo.manhwalens.ocr.OcrResult
 import com.abdellahgo.manhwalens.ocr.PixelBounds
@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
 
 class ScannerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val recognizerResource = lazy { LatinTextRecognizer() }
+    private val recognizerResource = lazy { PageRecognizer(this) }
     private val recognizer by recognizerResource
     private val translationResource = lazy { ArabicTranslation(this) }
     private val translation by translationResource
@@ -221,7 +221,7 @@ class ScannerService : Service() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             val dialogueCount = groups.count { it.kind == TextKind.DIALOGUE }
             Log.i("ManhwaScan", "cards=${groups.size} dialogue=$dialogueCount hidden=${groups.size - dialogueCount} " +
-                "OCR=${recognition.durationMillis}ms scan=${scanTime}ms source=${sourceWidth}x$sourceHeight")
+                "engine=${recognition.engine} OCR=${recognition.durationMillis}ms scan=${scanTime}ms source=${sourceWidth}x$sourceHeight")
         }
         renderResults()
     }
@@ -230,7 +230,7 @@ class ScannerService : Service() {
         val result = lastResult ?: return
         draw {
             windows.showResults(
-                result.groups, result.studyCards, result.recognition.durationMillis, result.scanTime, showAll,
+                result.groups, result.studyCards, result.recognition.durationMillis, result.scanTime, showAll, result.recognition.engine,
                 toggleMode = { showAll = !showAll; renderResults() },
                 selectRegion = ::chooseRegion,
                 clearArea = if (readingArea != null) ({ saveArea(null) }) else null,

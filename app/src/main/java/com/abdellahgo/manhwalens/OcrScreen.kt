@@ -108,6 +108,7 @@ private fun RecognitionResults(scan: OcrScreenState.Result) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
+            Text(result.engine)
             Text(
                 stringResource(
                     R.string.processing_duration,

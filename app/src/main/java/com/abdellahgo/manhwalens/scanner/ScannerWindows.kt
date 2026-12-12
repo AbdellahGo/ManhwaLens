@@ -115,7 +115,7 @@ internal class ScannerWindows(
 
     fun showResults(
         groups: List<ClassifiedDialogue>, studyCards: List<StudyCard>, ocrMillis: Long, scanMillis: Long,
-        showAll: Boolean, toggleMode: () -> Unit, selectRegion: () -> Unit, clearArea: (() -> Unit)?,
+        showAll: Boolean, engine: String, toggleMode: () -> Unit, selectRegion: () -> Unit, clearArea: (() -> Unit)?,
         compareOcr: (() -> Unit)?, refresh: () -> Unit,
     ) {
         val panel = panel()
@@ -123,7 +123,7 @@ internal class ScannerWindows(
         panel.addView(LinearLayout(windowContext).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(action(if (showAll) R.string.dialogue_only else R.string.all_text, toggleMode))
-            val summary = windowContext.getString(R.string.result_visibility, visible.size, groups.size - visible.size) +
+            val summary = "$engine · " + windowContext.getString(R.string.result_visibility, visible.size, groups.size - visible.size) +
                 "\n" + windowContext.getString(R.string.scan_timing, ocrMillis, scanMillis)
             addView(label(summary, 12f), LinearLayout.LayoutParams(0, -2, 1f))
             val rate = action(R.string.speech_rate) {}

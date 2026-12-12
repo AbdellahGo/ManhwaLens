@@ -26,16 +26,22 @@ class RealPageBenchmarkTest {
             .filter { it.isFile && it.extension in setOf("png", "jpg") }
             .sortedWith(compareBy<File> { it.parentFile?.name != "full" }.thenBy { it.path }).toList()
         assertTrue("No local benchmark images", images.isNotEmpty())
-        LatinTextRecognizer().use { recognizer ->
-            File(directory, "mlkit.jsonl").bufferedWriter().use { output ->
+        val production = InstrumentationRegistry.getArguments().getString("engine") == "production"
+        val outputName = if (production) "production" else "mlkit"
+        val page = PageRecognizer(context)
+        val latin = LatinTextRecognizer()
+        try {
+            File(directory, "$outputName.jsonl").bufferedWriter().use { output ->
                 for (file in images) {
                     val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path)) { file.name }
                     try {
-                        val result = recognizer.recognize(bitmap)
+                        if (production && file.parentFile?.name != "full") continue
+                        val result = if (production) page.recognize(bitmap) else latin.recognize(bitmap)
+                        if (production) check(result.engine == PageRecognizer.PRIMARY)
                         val groups = classifyDialogues(groupDialogues(result), bitmap.width, bitmap.height,
                             pixel = bitmap::getPixel)
                         val entry = JSONObject().put("file", file.relativeTo(File(directory, "input")).invariantSeparatorsPath)
-                            .put("text", result.text).put("ms", result.durationMillis)
+                            .put("text", result.text).put("engine", result.engine).put("ms", result.durationMillis)
                             .put("lines", JSONArray(result.blocks.flatMap { it.lines }.map(::lineJson)))
                             .put("groups", JSONArray(groups.map { group ->
                                 JSONObject().put("kind", group.kind.name)
@@ -54,6 +60,9 @@ class RealPageBenchmarkTest {
                     }
                 }
             }
+        } finally {
+            page.close()
+            latin.close()
         }
     }
 

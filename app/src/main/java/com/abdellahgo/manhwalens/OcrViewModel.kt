@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.abdellahgo.manhwalens.ocr.Dialogue
-import com.abdellahgo.manhwalens.ocr.LatinTextRecognizer
+import com.abdellahgo.manhwalens.ocr.PageRecognizer
 import com.abdellahgo.manhwalens.ocr.OcrResult
 import com.abdellahgo.manhwalens.ocr.groupDialogues
 import com.abdellahgo.manhwalens.ocr.importSize
@@ -34,7 +34,7 @@ internal sealed interface OcrScreenState {
 
 class OcrViewModel(application: Application) : AndroidViewModel(application) {
     private val resolver = application.contentResolver
-    private val recognizer = LatinTextRecognizer()
+    private val recognizer = PageRecognizer(application)
     private var scan: Job? = null
 
     internal var state by mutableStateOf<OcrScreenState>(OcrScreenState.Ready)
