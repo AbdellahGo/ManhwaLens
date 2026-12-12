@@ -31,6 +31,14 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     private var engine: TextToSpeech? = null
     private var voice: Voice? = null
     private var engineId: String? = null
+    private var requested: String? = null
+    private var failedCompanion = false
+    private var connection = 0
+
+    // Only opt into our own signed build, never a package using the same display name.
+    private fun companionAvailable() = !failedCompanion &&
+        context.packageManager.checkSignatures(context.packageName, SIWIS) ==
+            android.content.pm.PackageManager.SIGNATURE_MATCH
     private var eligible: List<Voice> = emptyList()
     private var pending: String? = null
     private var utterance: String? = null
@@ -69,7 +77,11 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         refreshEngine()
         if (engine != null) return
         voiceState.value = SpeechVoices(loading = true)
-        engine = TextToSpeech(context.applicationContext) { status -> handler.post { initialized(status) } }
+        requested = SIWIS.takeIf { companionAvailable() }
+        val ticket = ++connection
+        engine = TextToSpeech(context.applicationContext, { status ->
+            handler.post { if (ticket == connection) initialized(status) }
+        }, requested)
     }
 
     fun selectVoice(id: String) {
@@ -86,7 +98,7 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
 
     private fun refreshEngine() {
         val client = engine ?: return
-        if (engineId != null && client.defaultEngine != engineId) {
+        if (engineId != null && (requested ?: client.defaultEngine) != engineId) {
             stop()
             client.shutdown()
             engine = null
@@ -110,7 +122,11 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
         }
         // Some offline engines only resolve French by voice ID. Playback still requires the
         // explicitly selected French voice to be reported back by the engine.
-        engineId = client.defaultEngine
+        if (requested == SIWIS && client.voices.orEmpty().none { it.name == SIWIS_VOICE }) {
+            unavailable(R.string.speech_no_french_voice)
+            return
+        }
+        engineId = requested ?: client.defaultEngine
         eligible = client.voices.orEmpty()
             .filter { it.locale.language == Locale.FRENCH.language && !it.isNetworkConnectionRequired &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
@@ -190,6 +206,17 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
     }
 
     private fun unavailable(message: Int) {
+        if (requested == SIWIS) {
+            failedCompanion = true
+            requested = null
+            engine?.shutdown()
+            engine = null
+            voice = null
+            engineId = null
+            trace("SIWIS unavailable, retrying Android French voice")
+            loadVoices()
+            return
+        }
         pending = null
         engine?.shutdown()
         engine = null
@@ -205,6 +232,11 @@ internal class FrenchSpeech(private val context: Context) : AutoCloseable {
 
     private fun trace(event: String) {
         if (debug) Log.i("ManhwaStudy", event)
+    }
+
+    companion object {
+        const val SIWIS = "org.siwis.local"
+        const val SIWIS_VOICE = "fr-FR-siwis-medium"
     }
 
     override fun close() {
