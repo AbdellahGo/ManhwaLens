@@ -36,6 +36,7 @@ internal class PageRecognizer(
         bitmap: Bitmap,
         sourceWidth: Int = bitmap.width,
         sourceHeight: Int = bitmap.height,
+        allowFallback: Boolean = true,
     ): OcrResult = inferenceGate.withLock {
         check(!closed)
         idle?.cancel()
@@ -51,8 +52,16 @@ internal class PageRecognizer(
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
+                if (!allowFallback) {
+                    releaseSession()
+                    throw IllegalStateException("Selected PaddleOCR engine unavailable")
+                }
                 backup(bitmap, sourceWidth, sourceHeight, failure)
             } catch (failure: LinkageError) {
+                if (!allowFallback) {
+                    releaseSession()
+                    throw IllegalStateException("Selected PaddleOCR engine unavailable")
+                }
                 backup(bitmap, sourceWidth, sourceHeight, failure)
             }
             currentCoroutineContext().ensureActive()

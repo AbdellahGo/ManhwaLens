@@ -101,9 +101,9 @@ internal class ScannerWindows(
         show(button, params)
     }
 
-    fun showMessage(message: Int, busy: Boolean = false) {
+    fun showMessage(message: Int, busy: Boolean = false, detail: String? = null) {
         val panel = panel()
-        panel.addView(label(windowContext.getString(message), 16f).apply {
+        panel.addView(label(detail ?: windowContext.getString(message), 16f).apply {
             setPadding(0, dp(12), 0, dp(12))
             if (busy) accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         })

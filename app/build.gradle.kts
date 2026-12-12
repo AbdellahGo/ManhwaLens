@@ -12,8 +12,8 @@ android {
         applicationId = "com.abdellahgo.manhwalens"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -50,3 +50,7 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
 }
 apply(from = "../tools/verify-engines.gradle")
+
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.file("dist/hybrid/geometry.tsv")).optional()
+}

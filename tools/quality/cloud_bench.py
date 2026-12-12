@@ -1,12 +1,12 @@
 """Run once from repository root with only the reviewed public corpus. Never log HTTP bodies/errors."""
-import csv, io, json, logging, subprocess, time
+import csv, io, json, logging, subprocess, time, sys
 from pathlib import Path
 import requests
 from PIL import Image
 
 logging.disable(logging.CRITICAL)
-assert subprocess.run(["git","check-ignore","-q",".env"]).returncode == 0
-assert not subprocess.check_output(["git","ls-files","--",".env"])
+if subprocess.run(["git","check-ignore","-q",".env"]).returncode or subprocess.check_output(["git","ls-files","--",".env"]):
+    sys.exit("Refusing to read unprotected .env")
 keys = {}
 for row in Path(".env").read_text(encoding="utf-8-sig").splitlines():
     name, _, value = row.partition("=")
@@ -41,6 +41,20 @@ def call(name, method, url, **args):
         return obj
     except Exception as exc:
         print(name,type(exc).__name__,flush=True)
+
+if "--ligature" in sys.argv:
+    from PIL import ImageDraw, ImageFont
+    im = Image.new("RGB",(650,310),"white")
+    draw = ImageDraw.Draw(im)
+    for i, size in enumerate((16,22,32)):
+        for j, font in enumerate(("arial.ttf","ariali.ttf")):
+            draw.text((20,8+50*(2*i+j)),"Si ça vous chante. Mon cœur bat vite.",fill="black",
+                      font=ImageFont.truetype(font,size))
+    buf=io.BytesIO()
+    im.save(buf,"JPEG",quality=94)
+    call("ligature","POST","https://api.ocr.space/parse/image",headers={"apikey":keys["OCR_SPACE_API_KEY"]},
+         data=dict(OCREngine="2",language="auto",isOverlayRequired="true"),files={"file":("page.jpg",buf.getvalue(),"image/jpeg")})
+    sys.exit()
 
 key = keys.get("DEEPL_API_KEY")
 if key:

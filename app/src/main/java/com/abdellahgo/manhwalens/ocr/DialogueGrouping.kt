@@ -28,7 +28,8 @@ fun groupDialogues(result: OcrResult): List<Dialogue> {
         return listOf(Dialogue(listOf(OcrLine(result.text, null)), null))
     }
 
-    // Paddle supplies independent lines. Use the Android comic clusterer on those exact boxes.
+    // OCR.space word unions have less vertical padding than the Paddle line boxes.
+    // Use the same clusterer with the spacing evaluated by CloudReplayTest.
     // The fallback recognizer still supplies block membership, so keep its block-aware path.
     val cloud = result.engine.startsWith("OCR.space")
     if (cloud || result.engine.startsWith("PP-OCRv6")) {

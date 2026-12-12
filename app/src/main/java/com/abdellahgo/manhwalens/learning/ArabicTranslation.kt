@@ -3,7 +3,7 @@ package com.abdellahgo.manhwalens.learning
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
-import android.util.LruCache
+import com.abdellahgo.manhwalens.cloud.CloudSettings
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.nl.translate.TranslateLanguage
@@ -24,13 +24,13 @@ internal enum class TranslationPhase { WAITING, FRENCH_MODEL, ARABIC_MODEL, TRAN
 /** The only network operation is an explicitly requested ML Kit model download. */
 internal class ArabicTranslation(context: Context) : AutoCloseable {
     private val lock = com.abdellahgo.manhwalens.ocr.inferenceGate
-    private val cache = LruCache<String, String>(80)
+    private val settings = CloudSettings(context)
     private val appContext = context.applicationContext
     private val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private var translator: Translator? = null
     private var closed = false
 
-    fun cached(text: String): String? = cache.get(text)
+    fun cached(text: String): String? = if (settings.caching) CloudSettings.cache.get("local:$text") else null
 
     suspend fun translate(text: String, status: (TranslationPhase) -> Unit): String? {
         if (text.isBlank() || closed) return null
@@ -55,7 +55,7 @@ internal class ArabicTranslation(context: Context) : AutoCloseable {
                     status(TranslationPhase.FAILED)
                     return@withLock null
                 }
-                cache.put(text, output)
+                if (settings.caching) CloudSettings.cache.put("local:$text", output)
                 trace("translation complete")
                 output
             } catch (cancelled: CancellationException) {
@@ -98,7 +98,7 @@ internal class ArabicTranslation(context: Context) : AutoCloseable {
         closed = true
         translator?.close()
         translator = null
-        cache.evictAll()
+        CloudSettings.clearCache()
     }
 
 }

@@ -21,7 +21,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import com.abdellahgo.manhwalens.MainActivity
 import com.abdellahgo.manhwalens.R
-import com.abdellahgo.manhwalens.learning.ArabicTranslation
+import com.abdellahgo.manhwalens.cloud.*
 import com.abdellahgo.manhwalens.learning.FrenchSpeech
 import com.abdellahgo.manhwalens.learning.StudyCard
 import com.abdellahgo.manhwalens.ocr.ClassifiedDialogue
@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,9 +48,11 @@ import kotlinx.coroutines.withContext
 
 class ScannerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val translations = SupervisorJob(scope.coroutineContext[Job])
     private val recognizerResource = lazy { PageRecognizer(this) }
     private val recognizer by recognizerResource
-    private val translationResource = lazy { ArabicTranslation(this) }
+    private val api by lazy { ProviderApi(CloudSettings(this)) }
+    private val translationResource = lazy { HybridTranslation(this,api) }
     private val translation by translationResource
     private lateinit var speech: FrenchSpeech
     private lateinit var windows: ScannerWindows
@@ -71,7 +74,7 @@ class ScannerService : Service() {
         windows = ScannerWindows(
             this, ::requestScan, ::dismiss, { stopSelf() }, speech,
             cachedTranslation = { if (translationResource.isInitialized()) translation.cached(it) else null },
-            translate = { text, status, done -> scope.launch { done(translation.translate(text, status)) } },
+            translate = { text, status, done -> scope.launch(translations) { done(translation.translate(text, status)) } },
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.scanner_channel), NotificationManager.IMPORTANCE_LOW)
@@ -106,6 +109,7 @@ class ScannerService : Service() {
 
     private fun requestScan() {
         if (scan?.isActive == true || consentRequest != null) return
+        translations.cancelChildren()
         windows.resetResultsScroll()
         lastFrame = null
         lastResult = null
@@ -205,11 +209,16 @@ class ScannerService : Service() {
         val area = readingArea.takeIf { fullFrame }
         val (recognition, groups) = try {
             withContext(Dispatchers.Default) {
-                val result = recognizer.recognize(bitmap, sourceWidth, sourceHeight)
+                val result = api.scan(bitmap, area) {
+                    recognizer.recognize(bitmap, sourceWidth, sourceHeight, allowFallback = api.settings.fallback)
+                }
                 result to classifyDialogues(groupDialogues(result), bitmap.width, bitmap.height, area, bitmap::getPixel)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: CloudError) {
+            draw { windows.showMessage(R.string.recognition_failed, detail = "OCR.space · " + failure.reason) }
+            return
         } catch (_: Exception) {
             draw { windows.showMessage(R.string.recognition_failed) }
             return
@@ -295,6 +304,7 @@ class ScannerService : Service() {
     }
 
     private fun dismiss() {
+        translations.cancelChildren()
         windows.resetResultsScroll()
         lastFrame = null
         lastResult = null
@@ -303,6 +313,7 @@ class ScannerService : Service() {
 
     private fun projectionStopped() {
         scan?.cancel()
+        translations.cancelChildren()
         speech.stop()
         windows.resetResultsScroll()
         endProjection()
