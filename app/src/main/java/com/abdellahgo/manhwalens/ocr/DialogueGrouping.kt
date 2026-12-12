@@ -30,14 +30,15 @@ fun groupDialogues(result: OcrResult): List<Dialogue> {
 
     // Paddle supplies independent lines. Use the Android comic clusterer on those exact boxes.
     // The fallback recognizer still supplies block membership, so keep its block-aware path.
-    if (result.engine.startsWith("PP-OCRv6")) {
+    val cloud = result.engine.startsWith("OCR.space")
+    if (cloud || result.engine.startsWith("PP-OCRv6")) {
         val rectangles = located.map { (_, b) -> BubbleClusterer.IntRect(b.left, b.top, b.right, b.bottom) }
         val median = rectangles.map { it.height }.sorted().getOrNull(rectangles.size / 2) ?: 0
-        val clusters = BubbleClusterer.cluster(rectangles, result.imageWidth, result.imageHeight, gap = median / 3) { a, b ->
+        val clusters = BubbleClusterer.cluster(rectangles, result.imageWidth, result.imageHeight, gap = if (cloud) median * 3 / 4 else median / 3) { a, b ->
             // Reject lateral bridges and large font changes in stacked Latin lines.
             val overlap = minOf(a.right, b.right) - maxOf(a.left, b.left)
             overlap * 2 >= minOf(a.width, b.width) &&
-                maxOf(a.height, b.height) * 3 <= minOf(a.height, b.height) * 4 &&
+                maxOf(a.height, b.height) * 3 <= minOf(a.height, b.height) * (if (cloud) 5 else 4) &&
                 minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) < minOf(a.height, b.height) / 2
         }
         return readingOrder(clusters.map { bubble ->

@@ -14,3 +14,7 @@ __pycache__/
 *.jks
 *.keystore
 /engine-cache/
+# Local API credentials
+.env
+.env.*
+!.env.example
