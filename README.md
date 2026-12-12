@@ -2,11 +2,11 @@
 
 Manhwa Lens is a native Android app for learning French while reading comics. It runs PaddleOCR PP-OCRv6 on-device and offers French-to-Arabic translation, French speech, and manual corrections from the floating results.
 
-## Hybrid engines · 0.4.0
+## Hybrid engines
 
 Open **Learning settings → API Management** to add and test a DeepL Developer/Free key or an OCR.space key. OCR tests upload a generated image. Enable each cloud permission separately. **Automatic** uses the enabled provider first. Local selections stay local. Disable automatic fallback to see provider failures directly.
 
-DeepL gets just the requested dialogue or word. OCR.space Engine 2 gets the selected reading area or the visible reader frame on Scan. To limit the very first upload, select a reading area while cloud OCR is off. Rotation and a new projection clear the area. Import and sharing stay local. Desktop benchmark keys in ignored `.env` never configure the APK. See [measurements and limitations](HYBRID_CLOUD_REPORT.md).
+DeepL gets just the requested dialogue or word. OCR.space Engine 2 gets the selected reading area or the visible reader frame on Scan. Select the crop corners before the first scan to upload only a chosen area. Rotation and a new projection clear the area. Import and sharing stay local. Desktop benchmark keys in ignored `.env` never configure the APK. See [measurements and limitations](HYBRID_CLOUD_REPORT.md).
 
 ## Engine setup
 
@@ -16,10 +16,12 @@ For French neural speech, install the locally built SIWIS companion APK signed w
 
 ## Scan a page
 
-1. In Manhwa Lens, tap **Allow floating button**, enable it in Android Settings, and return to tap **Enable scanner**.
-2. Open a reading app and tap **Scan**. The first scan in a session opens Android’s screen-share dialog. Share the reading app or the screen when Android offers the choice.
-3. **Dialogue only** opens by default. **All text** restores hidden cards in reading order. Use **Copy** on a card or **Close** to return to the floating button. Drag the button to move it. **Stop scanner** ends the session and removes the overlay.
-4. **Select region** offers **Scan region** for a one-off crop and **Use reading area** to filter subsequent scans in the current projection. **Clear area** resets it, and display changes discard it. For a small scanned crop, **Compare enhanced OCR** shows the original and the optional contrast-enhanced attempt separately.
+1. Tap the lens next to **Floating scanner** and grant Android overlay permission when requested. Enable the scanner to start preparing the optional signed SIWIS 1.1 companion.
+2. Drag the floating lens to move it. Tap to open the toolbar. Choose scan all or the crop corners. Android asks what to share. Opening the toolbar costs no requests.
+3. Drag over the desired text. Check scans once, save scans and remembers the area, undo resets it and Back cancels. Use the crop icon to scan a saved area. Scan all always ignores the saved crop.
+4. Use the filter to show hidden cards and the information icon for scan details. The gear opens quick settings. Close minimizes results, the eye restores them and the red stop icon ends the session. Long-press controls for descriptions.
+
+[Reading screenshots, performance and limitations](READING_UX_REPORT.md)
 
 ## Study a dialogue
 

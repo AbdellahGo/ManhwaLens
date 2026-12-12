@@ -1,4 +1,14 @@
-# Manhwa Lens · 0.4.0 hybrid engines
+# Manhwa Lens · 0.5.0 reading and speech
+
+Development branch `feature/reading-ux-instant-speech` from `c51edf1`. [Measurements, screenshots and acceptance notes](READING_UX_REPORT.md).
+
+- Compact dark menu and cards, direct local region selection before OCR, distinct full and saved scans, quick settings and restorable results. Cloud routing, recognition, reconstruction and Piper model unchanged.
+- Installed signed updates on Xiaomi Android 11 and Android 16 emulator. Both report app 0.5.0 and SIWIS 1.1. Both keys configured on Xiaomi. Hybrid, OCR and speech preference files unchanged.
+- Xiaomi scanner to native readiness 3.67–4.58 s. Final first PCM 487 ms word and 581 ms short sentence. Repeats used cached PCM. Critical memory pressure caused a 4.07 s cold response after three minutes. Acoustic latency unmeasured.
+- 32 JVM tests, 17 executed emulator regression tests, separate menu checks on both devices, Xiaomi clip, paired and idle tests and emulator reading smoke passed. Lint had no errors. Live cloud reading and subjective audio acceptance pending.
+- [Xiaomi app](dist/ManhwaLens-0.5.0-arm64-debug.apk) · [Xiaomi SIWIS](dist/SIWIS-1.1-arm64-debug.apk) · [Universal app](dist/ManhwaLens-0.5.0-universal-debug.apk) · [Universal SIWIS](dist/SIWIS-1.1-universal-debug.apk).
+
+## Historical 0.4.0 hybrid engines
 
 Branch `feature/hybrid-cloud-engines` from `3a7d609`, tag `checkpoint/pre-hybrid-3a7d609`. [Hybrid report](HYBRID_CLOUD_REPORT.md) · [Translation comparison](docs/hybrid-translation.csv).
 
